@@ -1,0 +1,11 @@
+<span id="contentRevisionMarker" data-revision="{{ current_content_revision() }}" hidden aria-hidden="true"></span>
+<footer class="mz-creator-footer" aria-label="حقوق التطبيق ومعلومات المطور">
+  <div class="mz-pride">صُنع في اليمن وبكل فخر</div>
+  <div>بُني هذا التطبيق بعد جهدٍ ومثابرة — <strong>المهندس محمد المرزوقي</strong></div>
+  <div>للتواصل أو طلب التطبيق: <a class="mz-whatsapp" href="https://wa.me/967771091079" target="_blank" rel="noopener noreferrer" aria-label="التواصل مع المهندس محمد المرزوقي عبر واتساب">واتساب · 771091079</a></div>
+  <div>© {{ now.year if now is defined else 2026 }} MarzouqiFlix — جميع الحقوق محفوظة</div>
+</footer>
+<script src="{{ url_for('static', filename='js/tv-navigation.js') }}?v=20261030-tv1" defer></script>
+<script src="{{ url_for('static', filename='js/theme-runtime.js') }}?v=20261101-themes1" defer></script>
+<script src="{{ url_for('static', filename='js/pwa.js') }}?v=20261113-pwa5" defer></script>
+<script src="{{ url_for('static', filename='js/content-refresh.js') }}?v=20261101-content1" defer></script>

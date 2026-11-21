@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+  <title>المكتبات المحلية — MarzouqiFlix</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/fonts.css') }}">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <style>
+    :root{color-scheme:dark;--bg:#080b10;--panel:#111821;--panel2:#151f2a;--line:#263442;--text:#f1f5f9;--muted:#9aabba;--blue:#00a4dc;--green:#48d597;--red:#ff7f7f}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% -10%,#102738 0,transparent 42%),var(--bg);color:var(--text);font-family:'Tajawal',Tahoma,sans-serif;min-height:100vh}
+    a{color:inherit;text-decoration:none}.wrap{max-width:1120px;margin:auto;padding:28px 22px 56px}.top{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:28px}.brand{display:flex;align-items:center;gap:12px}.brand-mark{width:46px;height:46px;border-radius:15px;background:linear-gradient(145deg,#00a4dc,#126079);display:grid;place-items:center;font-size:21px}.brand h1{font-size:23px;margin:0}.brand p{color:var(--muted);margin:3px 0 0;font-size:13px}.top-actions{display:flex;gap:9px}.button{border:1px solid var(--line);background:#18222d;color:var(--text);padding:10px 14px;border-radius:10px;font:inherit;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:.18s}.button:hover{border-color:var(--blue);transform:translateY(-1px)}.button.primary{background:var(--blue);border-color:var(--blue);color:#00141b}.button.danger{color:#ffc0c0}.hero{background:linear-gradient(120deg,#112331,#101720 72%);border:1px solid #254254;border-radius:17px;padding:21px 23px;margin-bottom:20px;display:flex;gap:16px;align-items:flex-start}.hero i{font-size:20px;color:var(--green);margin-top:4px}.hero h2{font-size:18px;margin:0 0 7px}.hero p{margin:0;color:#c5d0db;line-height:1.8;font-size:14px}.hero strong{color:white}.grid{display:grid;grid-template-columns:360px minmax(0,1fr);gap:18px;align-items:start}.panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:21px}.panel h2{font-size:18px;margin:0 0 7px}.sub{color:var(--muted);font-size:13px;line-height:1.7;margin:0 0 18px}.field{margin-bottom:14px}.field label{display:block;color:#d8e2eb;font-size:13px;font-weight:700;margin-bottom:7px}.field input,.field select{width:100%;background:#0b1118;border:1px solid #344454;border-radius:9px;padding:11px 12px;color:var(--text);font:inherit;outline:none}.field input:focus,.field select:focus{border-color:var(--blue);box-shadow:0 0 0 3px #00a4dc22}.hint{font-size:12px;color:var(--muted);line-height:1.65;margin-top:6px}.form-error{display:none;background:#421e22;border:1px solid #7c3a40;color:#ffc0c0;padding:10px 12px;border-radius:9px;font-size:13px;margin:10px 0}.form-success{display:none;color:var(--green);font-size:13px;margin:10px 0}.list-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px}.list-head h2{margin:0}.count{color:var(--muted);font-size:13px}.empty{padding:40px 12px;text-align:center;color:var(--muted);border:1px dashed #344454;border-radius:12px}.empty i{font-size:27px;color:#607b8f;margin-bottom:12px}.cards{display:grid;gap:12px}.card{border:1px solid var(--line);background:linear-gradient(145deg,var(--panel2),#111821);border-radius:13px;padding:16px}.card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.card-title{display:flex;gap:11px;align-items:center;min-width:0}.type-icon{width:40px;height:40px;border-radius:12px;background:#0c2c3b;color:#5dcdf1;display:grid;place-items:center;flex:none}.card h3{font-size:16px;margin:0 0 4px;overflow-wrap:anywhere}.type-line{font-size:12px;color:var(--muted)}.badge{display:inline-flex;gap:6px;align-items:center;padding:5px 8px;border-radius:99px;font-size:11px;white-space:nowrap}.badge.online{background:#113629;color:#77e4b0}.badge.offline{background:#38252a;color:#ffadb2}.path{direction:ltr;text-align:left;color:#b4c3d0;background:#0b1118;padding:9px 10px;border-radius:8px;margin:14px 0;font:12px ui-monospace,Consolas,monospace;overflow-wrap:anywhere}.meta{color:var(--muted);font-size:12px;display:flex;gap:15px;flex-wrap:wrap}.card-actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}.card-actions .button{font-size:13px;padding:8px 11px}.progress-wrap{margin-top:12px;display:none}.progress-label{display:flex;justify-content:space-between;color:#c3cfda;font-size:12px;margin-bottom:6px}.progress-track{height:6px;background:#27343f;border-radius:9px;overflow:hidden}.progress-bar{height:100%;width:0;background:linear-gradient(90deg,#00a4dc,#50dc9c);border-radius:9px;transition:width .2s}.toast{position:fixed;bottom:20px;left:20px;background:#17222d;border:1px solid var(--line);border-radius:11px;padding:12px 16px;max-width:min(420px,calc(100vw - 40px));box-shadow:0 12px 35px #0008;display:none;z-index:9;font-size:14px}.toast.error{border-color:#94454b;color:#ffc1c1}.footer{color:#728394;text-align:center;font-size:12px;padding-top:24px}@media(max-width:850px){.grid{grid-template-columns:1fr}.top{align-items:flex-start}.wrap{padding:20px 14px 40px}}@media(max-width:530px){.top{flex-direction:column}.top-actions{width:100%}.top-actions .button{flex:1;justify-content:center}.hero{padding:16px}.panel{padding:16px}.card-top{align-items:flex-start}.badge{font-size:10px}}
+  </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile-brand.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app-themes.css') }}?v=20261101-themes1">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive-polish.css') }}?v=20261104-pwa4">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}?v=20261104-pwa4">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="MarzouqiFlix">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/app-icon-192.png') }}?v=20261104-pwa4">
+  <meta name="theme-color" content="#ff9f1c">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div class="brand">
+        <div class="brand-mark"><i class="fa-solid fa-play"></i></div>
+        <div><h1>MarzouqiFlix</h1><p>مكتبات الوسائط المحلية</p></div>
+      </div>
+      <div class="top-actions">
+        <a class="button" href="/"><i class="fa-solid fa-house"></i> الصفحة الرئيسية</a>
+        <a class="button" href="/logout"><i class="fa-solid fa-arrow-right-from-bracket"></i> خروج</a>
+      </div>
+    </header>
+
+    <section class="hero">
+      <i class="fa-solid fa-hard-drive"></i>
+      <div>
+        <h2>الملفات تبقى على أقراصك</h2>
+        <p>أضف <strong>مسار مجلد موجود على الجهاز الذي يشغّل الخادم</strong> ثم افحصه. يفهرس MarzouqiFlix أسماء الملفات ومعلوماتها فقط، ويشغّل الملف الأصلي مباشرة من القرص؛ لا يرفع ملفات المتصفح، ولا ينسخ أو ينقل أو يغيّر ملفاتك. إذا كان الخادم على جهاز آخر، يجب أن يكون المجلد مشتركاً ومتاحاً لحساب تشغيل الخادم.</p>
+      </div>
+    </section>
+
+    <main class="grid">
+      <section class="panel">
+        <h2><i class="fa-solid fa-folder-plus" style="color:var(--blue)"></i> إضافة مكتبة</h2>
+        <p class="sub">أدخل المسار كما يراه الخادم، مثلاً <bdi dir="ltr">D:\Media\Movies</bdi> في Windows أو <bdi dir="ltr">/srv/media/movies</bdi> في Linux.</p>
+        <form id="libraryForm">
+          <div class="field"><label for="name">اسم المكتبة</label><input id="name" name="name" maxlength="100" placeholder="مثال: أفلام العائلة" required></div>
+          <div class="field"><label for="root">مسار مجلد الوسائط على الخادم</label><input id="root" name="root" dir="ltr" autocomplete="off" placeholder="D:\Media\Movies" required><div class="hint">هذا ليس زر اختيار ملفات من المتصفح. يجب أن يكون المجلد موجوداً ويمكن لحساب الخادم قراءته.</div></div>
+          <div class="field"><label for="mediaType">نوع المكتبة</label><select id="mediaType" name="media_type" required><option value="أفلام">أفلام</option><option value="مسلسلات">مسلسلات</option><option value="أنمي">أنمي</option><option value="صوتيات">صوتيات</option><option value="كتب">كتب</option><option value="صور">صور</option><option value="كل الوسائط">كل الوسائط</option></select><div class="hint">للمسلسلات: مجلد المكتبة ← مجلد لكل مسلسل ← Season 01 / الموسم 1 ← ملفات مثل Show.S01E02.mkv أو Show.1x02.mkv.</div></div>
+          <div class="field"><label for="subcategory">القسم (اختياري)</label><select id="subcategory" name="subcategory_id"><option value="">بدون قسم</option>{% for category in categories %}<option value="{{ category.id }}">{{ category.name }}</option>{% endfor %}</select></div>
+          <div class="form-error" id="formError"></div><div class="form-success" id="formSuccess"></div>
+          <button class="button primary" type="submit" id="submitButton"><i class="fa-solid fa-plus"></i> إضافة المسار</button>
+        </form>
+      </section>
+
+      <section class="panel">
+        <div class="list-head"><h2>مكتباتك</h2><span class="count" id="libraryCount">جارٍ التحميل…</span></div>
+        <div class="empty" id="emptyState" hidden><i class="fa-regular fa-folder-open"></i><div>لا توجد مكتبات بعد. أضف مساراً من النموذج.</div></div>
+        <div class="cards" id="libraryCards"></div>
+      </section>
+    </main>
+    <div class="footer">فهرسة محلية • لا رفع للملفات • لا حذف لملفات القرص عند إزالة المكتبة</div>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+<script>
+  const cards = document.getElementById('libraryCards');
+  const count = document.getElementById('libraryCount');
+  const emptyState = document.getElementById('emptyState');
+  const toastEl = document.getElementById('toast');
+  const activePolls = new Map();
+  const icons = {'أفلام':'fa-film','مسلسلات':'fa-tv','أنمي':'fa-dragon','صوتيات':'fa-headphones','كتب':'fa-book','صور':'fa-images','كل الوسائط':'fa-photo-film'};
+  const esc = (value) => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  function toast(message, error=false){toastEl.textContent=message;toastEl.classList.toggle('error',error);toastEl.style.display='block';clearTimeout(toastEl._timer);toastEl._timer=setTimeout(()=>toastEl.style.display='none',4200)}
+  async function api(url, options={}){const res=await fetch(url,{...options,headers:{'Content-Type':'application/json',...(options.headers||{})}});let data={};try{data=await res.json()}catch{}if(!res.ok)throw new Error(data.error||`خطأ ${res.status}`);return data}
+  function libraryCard(lib){
+    const box=document.createElement('article');box.className='card';box.id=`library-${lib.id}`;
+    const status=lib.available?'<span class="badge online"><i class="fa-solid fa-circle-check"></i> متاح على الخادم</span>':'<span class="badge offline"><i class="fa-solid fa-triangle-exclamation"></i> غير متاح حالياً</span>';
+    const last=lib.last_scanned_at?`آخر فحص: ${esc(lib.last_scanned_at)}`:'لم يُفحص بعد';
+    box.innerHTML=`<div class="card-top"><div class="card-title"><span class="type-icon"><i class="fa-solid ${icons[lib.media_type]||'fa-folder'}"></i></span><div><h3>${esc(lib.name)}</h3><div class="type-line">${esc(lib.media_type)} • ${Number(lib.item_count||0)} عنصر مفهرس</div></div></div>${status}</div>
+      <div class="path" dir="ltr">${esc(lib.root)}</div><div class="meta"><span>${esc(last)}</span></div>
+      <div class="progress-wrap" id="progress-${lib.id}"><div class="progress-label"><span id="progress-text-${lib.id}">جارٍ بدء الفحص…</span><span id="progress-count-${lib.id}">0</span></div><div class="progress-track"><div class="progress-bar" id="progress-bar-${lib.id}"></div></div></div>
+      <div class="card-actions"><button class="button primary scan-button" data-id="${lib.id}" ${lib.available?'':'disabled'}><i class="fa-solid fa-rotate"></i> فحص المجلد</button><button class="button danger delete-button" data-id="${lib.id}"><i class="fa-regular fa-trash-can"></i> إزالة المكتبة</button></div>`;
+    box.querySelector('.scan-button').addEventListener('click',()=>startScan(lib.id));
+    box.querySelector('.delete-button').addEventListener('click',()=>removeLibrary(lib.id,lib.name));
+    return box;
+  }
+  async function loadLibraries(){
+    try{const data=await api('/api/libraries');cards.replaceChildren(...data.map(libraryCard));count.textContent=`${data.length} مكتبة`;
+      emptyState.hidden=data.length>0;if(!data.length)cards.replaceChildren();
+      for(const lib of data){const scan=await api(`/api/libraries/${lib.id}/scan-status`);if(scan.status==='running')pollScan(lib.id)}
+    }catch(e){count.textContent='تعذر التحميل';toast(e.message,true)}
+  }
+  async function startScan(id){
+    const button=document.querySelector(`#library-${id} .scan-button`);if(button)button.disabled=true;
+    try{await api(`/api/libraries/${id}/scan`,{method:'POST',body:'{}'});pollScan(id);toast('بدأ فحص المجلد؛ تتم قراءة بيانات الملفات فقط.')}
+    catch(e){if(button)button.disabled=false;toast(e.message,true)}
+  }
+  function pollScan(id){
+    if(activePolls.has(id))return;
+    const wrap=document.getElementById(`progress-${id}`);if(!wrap)return;
+    wrap.style.display='block';
+    const timer=setInterval(async()=>{
+      try{const state=await api(`/api/libraries/${id}/scan-status`);const processed=Number(state.processed||0);const found=Number(state.found||0);
+        const text=document.getElementById(`progress-text-${id}`), n=document.getElementById(`progress-count-${id}`), bar=document.getElementById(`progress-bar-${id}`);
+        if(text)text.textContent=state.status==='failed'?(state.error||'فشل الفحص'):state.status==='completed'?`اكتمل الفحص • أُضيف ${state.added||0} • حُدّث ${state.updated||0} • أُزيل من الفهرس ${state.removed||0}`:'يجري فحص أسماء الملفات…';
+        if(n)n.textContent=`${processed} ملف`;if(bar)bar.style.width=state.status==='completed'?'100%':found?`${Math.min(92,Math.round(processed/(found+20)*92))}%`:'8%';
+        if(state.status==='completed'||state.status==='failed'){clearInterval(timer);activePolls.delete(id);const button=document.querySelector(`#library-${id} .scan-button`);if(button)button.disabled=false;await loadLibraries();if(state.status==='completed')toast(`انتهى الفحص: ${state.found} ملفاً، أضيف ${state.added}.`);else toast(state.error||'فشل الفحص.',true)}
+      }catch(e){clearInterval(timer);activePolls.delete(id);toast(e.message,true)}
+    },1100);activePolls.set(id,timer);
+  }
+  async function removeLibrary(id,name){
+    if(!confirm(`إزالة «${name}» من التطبيق؟ ستُحذف بيانات الفهرس من قاعدة البيانات فقط، ولن تُحذف الملفات الأصلية من القرص.`))return;
+    try{await api(`/api/libraries/${id}`,{method:'DELETE'});toast('أُزيلت المكتبة من الفهرس، وبقيت الملفات على القرص.');await loadLibraries()}catch(e){toast(e.message,true)}
+  }
+  document.getElementById('libraryForm').addEventListener('submit',async event=>{
+    event.preventDefault();const form=event.currentTarget;const error=document.getElementById('formError'),success=document.getElementById('formSuccess'),button=document.getElementById('submitButton');error.style.display=success.style.display='none';button.disabled=true;
+    const payload=Object.fromEntries(new FormData(form));
+    try{const added=await api('/api/libraries',{method:'POST',body:JSON.stringify(payload)});success.textContent=`تمت إضافة «${added.name}». يمكنك بدء الفحص من بطاقة المكتبة.`;success.style.display='block';form.reset();await loadLibraries()}
+    catch(e){error.textContent=e.message;error.style.display='block'}finally{button.disabled=false}
+  });
+  loadLibraries();
+</script>
+  {% include "_creator_footer.html" %}
+</body>
+</html>

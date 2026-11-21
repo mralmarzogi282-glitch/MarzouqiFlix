@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#ff9f1c" />
+  <title>ترند الأفلام والمسلسلات | MarzoqiFlix</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/fonts.css') }}" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <style>
+    :root{--bg:#050505;--panel:#101010;--text:#f5f5f5;--muted:#aaa;--accent:#ff9f1c;--accent2:#ffd166;--line:rgba(255,255,255,.08)}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -15%,rgba(255,159,28,.13),transparent 45%),var(--bg);color:var(--text);font-family:'Tajawal',system-ui,sans-serif}
+    a{color:inherit}
+    .topbar{position:sticky;top:0;z-index:5;background:rgba(5,5,5,.86);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+    .topbar-inner{max-width:1280px;margin:auto;padding:14px 22px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+    .brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:900;font-size:21px}
+    .brand i{color:var(--accent);font-size:26px}
+    .home-link{display:inline-flex;align-items:center;gap:8px;text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:8px 13px;color:#eee;transition:.2s}
+    .home-link:hover{border-color:var(--accent);color:var(--accent)}
+    main{max-width:1280px;margin:auto;padding:34px 22px 70px}
+    .intro{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin:6px 0 24px}
+    .eyebrow{color:var(--accent);font-weight:800;letter-spacing:.3px}
+    h1{margin:5px 0 4px;font-size:clamp(28px,4vw,42px);line-height:1.2}
+    .subtitle{margin:0;color:var(--muted);font-size:15px}
+    .refresh{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#17110a;border:0;border-radius:10px;padding:10px 15px;font:inherit;font-weight:800;cursor:pointer;white-space:nowrap}
+    .refresh:disabled{opacity:.6;cursor:wait}
+    .filters{display:flex;gap:9px;flex-wrap:wrap;margin:0 0 22px}
+    .filter{border:1px solid var(--line);background:#111;color:#ddd;padding:9px 16px;border-radius:22px;font:inherit;cursor:pointer;transition:.2s}
+    .filter:hover,.filter.active{background:var(--accent);border-color:var(--accent);color:#111;font-weight:800}
+    .status{min-height:120px;display:grid;place-items:center;text-align:center;color:var(--muted);background:rgba(255,255,255,.025);border:1px solid var(--line);border-radius:16px;padding:24px}
+    .status[hidden],.grid[hidden]{display:none!important}
+    .status i{display:block;color:var(--accent);font-size:28px;margin-bottom:10px}
+    .status.error{color:#ffd0d0}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:18px}
+    .card{min-width:0;position:relative;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:13px;text-decoration:none;transition:transform .22s,border-color .22s,box-shadow .22s}
+    .card:hover,.card:focus-visible{transform:translateY(-5px);border-color:rgba(255,159,28,.65);box-shadow:0 16px 34px rgba(0,0,0,.42);outline:none}
+    .poster-wrap{position:relative;aspect-ratio:2/3;background:#171717;overflow:hidden}
+    .poster{display:block;width:100%;height:100%;object-fit:cover;transition:transform .3s}
+    .card:hover .poster{transform:scale(1.04)}
+    .poster-placeholder{height:100%;display:grid;place-items:center;color:#555;font-size:42px}
+    .kind{position:absolute;top:10px;right:10px;background:rgba(0,0,0,.75);border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:4px 10px;font-size:12px;font-weight:800}
+    .rating{position:absolute;top:10px;left:10px;background:rgba(0,0,0,.78);border-radius:20px;padding:4px 8px;font-size:12px;color:#ffd166}
+    .card-info{padding:12px 13px 14px}
+    .card-title{margin:0 0 6px;font-size:16px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    .meta{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:12px}
+    .source-note{margin-top:22px;color:#777;font-size:12px;text-align:center}
+    footer{text-align:center;color:#777;border-top:1px solid var(--line);padding:22px 10px;font-size:13px}
+    @media(max-width:600px){.topbar-inner{padding:12px 14px}.brand{font-size:18px}main{padding:25px 14px 50px}.intro{align-items:flex-start;flex-direction:column}.refresh{align-self:stretch}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.card-info{padding:10px}.card-title{font-size:14px}}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+  </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile-brand.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app-themes.css') }}?v=20261101-themes1">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive-polish.css') }}?v=20261104-pwa4">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}?v=20261104-pwa4">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="MarzouqiFlix">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/app-icon-192.png') }}?v=20261104-pwa4">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="MarzoqiFlix الرئيسية"><i class="fa-solid fa-circle-play" aria-hidden="true"></i><span>MarzoqiFlix</span></a>
+      <a class="home-link" href="/"><i class="fa-solid fa-house" aria-hidden="true"></i> الرئيسية</a>
+    </div>
+  </header>
+  <main>
+    <section class="intro">
+      <div><div class="eyebrow"><i class="fa-solid fa-fire" aria-hidden="true"></i> ترند TMDb الأسبوعي</div><h1>ترند الأفلام والمسلسلات</h1><p class="subtitle">الأعمال الرائجة عالميًا هذا الأسبوع، مع روابط تفاصيلها على TMDb.</p></div>
+      <button class="refresh" id="refreshButton" type="button"><i class="fa-solid fa-rotate" aria-hidden="true"></i> تحديث القائمة</button>
+    </section>
+    <nav class="filters" aria-label="تصفية الترند">
+      <button class="filter active" type="button" data-filter="all" aria-pressed="true">الكل</button>
+      <button class="filter" type="button" data-filter="movie" aria-pressed="false">الأفلام</button>
+      <button class="filter" type="button" data-filter="tv" aria-pressed="false">المسلسلات</button>
+    </nav>
+    <section id="status" class="status" role="status" aria-live="polite"><div><i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>جارٍ تحميل الترند من TMDb...</div></section>
+    <section id="trendingGrid" class="grid" aria-label="الأعمال الرائجة" hidden></section>
+    <p class="source-note">بيانات الترند مقدمة من TMDb. قد يتطلب عرض القائمة إعداد مفتاح TMDb في إعدادات المشروع.</p>
+  </main>
+  <footer>© <span id="yearNow"></span> MarzoqiFlix</footer>
+  <script>
+    const grid = document.getElementById('trendingGrid');
+    const statusBox = document.getElementById('status');
+    const refreshButton = document.getElementById('refreshButton');
+    const filters = Array.from(document.querySelectorAll('.filter'));
+    let allItems = [];
+    let activeFilter = 'all';
+    document.getElementById('yearNow').textContent = new Date().getFullYear();
+
+    function showStatus(message, icon = 'fa-circle-info', isError = false) {
+      statusBox.hidden = false;
+      statusBox.classList.toggle('error', isError);
+      statusBox.replaceChildren();
+      const wrapper = document.createElement('div');
+      const glyph = document.createElement('i');
+      glyph.className = `fa-solid ${icon}`;
+      glyph.setAttribute('aria-hidden', 'true');
+      const text = document.createElement('span');
+      text.textContent = message;
+      wrapper.append(glyph, text);
+      statusBox.appendChild(wrapper);
+      grid.hidden = true;
+    }
+
+    function renderItems() {
+      const items = allItems.filter(item => activeFilter === 'all' || item.media_type === activeFilter);
+      grid.replaceChildren();
+      if (!items.length) {
+        showStatus(allItems.length ? 'لا توجد نتائج لهذا النوع حاليًا.' : 'لا توجد عناصر رائجة متاحة حاليًا.');
+        return;
+      }
+      statusBox.hidden = true;
+      grid.hidden = false;
+      for (const item of items) {
+        const link = document.createElement('a');
+        link.className = 'card';
+        link.href = item.details_url || `/tmdb/${item.media_type}/${encodeURIComponent(item.tmdb_id || item.id)}`;
+        link.setAttribute('aria-label', `تفاصيل ${item.title || 'عمل رائج'}`);
+        const posterWrap = document.createElement('div');
+        posterWrap.className = 'poster-wrap';
+        if (item.poster) {
+          const image = document.createElement('img');
+          image.className = 'poster';
+          image.src = item.poster;
+          image.alt = item.title || '';
+          image.loading = 'lazy';
+          image.onerror = () => { image.remove(); const placeholder = document.createElement('div'); placeholder.className = 'poster-placeholder'; placeholder.innerHTML = '<i class="fa-solid fa-film" aria-hidden="true"></i>'; posterWrap.prepend(placeholder); };
+          posterWrap.appendChild(image);
+        } else {
+          const placeholder = document.createElement('div');
+          placeholder.className = 'poster-placeholder';
+          placeholder.innerHTML = '<i class="fa-solid fa-film" aria-hidden="true"></i>';
+          posterWrap.appendChild(placeholder);
+        }
+        const kind = document.createElement('span');
+        kind.className = 'kind';
+        kind.textContent = item.media_type === 'tv' ? 'مسلسل' : 'فيلم';
+        posterWrap.appendChild(kind);
+        const ratingValue = Number(item.tmdb_rating);
+        if (Number.isFinite(ratingValue) && ratingValue > 0) {
+          const rating = document.createElement('span');
+          rating.className = 'rating';
+          rating.textContent = `★ ${ratingValue.toFixed(1)}`;
+          posterWrap.appendChild(rating);
+        }
+        const info = document.createElement('div');
+        info.className = 'card-info';
+        const title = document.createElement('h2');
+        title.className = 'card-title';
+        title.textContent = item.title || 'عنوان غير متاح';
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        const year = document.createElement('span');
+        year.textContent = item.year || 'السنة غير متاحة';
+        const source = document.createElement('span');
+        source.textContent = 'TMDb';
+        meta.append(year, source);
+        info.append(title, meta);
+        link.append(posterWrap, info);
+        grid.appendChild(link);
+      }
+    }
+
+    async function loadTrending() {
+      refreshButton.disabled = true;
+      showStatus('جارٍ تحميل الترند من TMDb...', 'fa-spinner fa-spin');
+      try {
+        const response = await fetch('/api/tmdb/trending', { cache: 'no-store' });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || 'تعذر الاتصال بخدمة TMDb.');
+        allItems = Array.isArray(payload) ? payload.filter(item => ['movie', 'tv'].includes(item.media_type)) : [];
+        renderItems();
+      } catch (error) {
+        showStatus(error.message || 'تعذر تحميل الترند. تحقق من إعدادات TMDb ثم أعد المحاولة.', 'fa-triangle-exclamation', true);
+      } finally {
+        refreshButton.disabled = false;
+      }
+    }
+
+    filters.forEach(button => button.addEventListener('click', () => {
+      activeFilter = button.dataset.filter;
+      filters.forEach(item => {
+        const selected = item === button;
+        item.classList.toggle('active', selected);
+        item.setAttribute('aria-pressed', String(selected));
+      });
+      renderItems();
+    }));
+    refreshButton.addEventListener('click', loadTrending);
+    loadTrending();
+  </script>
+  {% include "_creator_footer.html" %}
+</body>
+</html>

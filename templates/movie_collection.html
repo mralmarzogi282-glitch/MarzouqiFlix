@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#ff9f1c">
+  <title>سلسلة أفلام — MarzouqiFlix</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/fonts.css') }}">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile-brand.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive-polish.css') }}?v=20261104-pwa4">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}?v=20261104-pwa4">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="MarzouqiFlix">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/app-icon-192.png') }}?v=20261104-pwa4">
+  <style>
+    :root{color-scheme:dark;--bg:#07090d;--panel:#111722;--line:#273140;--text:#f4f7fb;--muted:#a5afbd;--accent:#ffad32}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 75% 0,#1b2431 0,#090b10 45%);color:var(--text);font-family:'Tajawal',system-ui,sans-serif}
+    .wrap{width:min(1240px,calc(100% - 32px));margin:auto;padding:20px 0 56px}.back{color:var(--accent);text-decoration:none;font-weight:700}.head{display:flex;align-items:center;gap:24px;margin:24px 0 28px;padding:20px;background:linear-gradient(120deg,rgba(20,28,39,.96),rgba(12,16,23,.8));border:1px solid var(--line);border-radius:18px}.collection-poster{width:150px;height:220px;flex:none;object-fit:cover;border-radius:12px;background:#202a38;box-shadow:0 10px 30px #0008}.head h1{margin:0 0 10px;font-size:clamp(24px,4vw,40px)}.muted{color:var(--muted);line-height:1.7}.count{display:inline-flex;align-items:center;gap:8px;margin-top:14px;padding:7px 12px;border-radius:999px;background:#ffad3220;color:#ffd28c;font-weight:700}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:16px}.card{overflow:hidden;border:1px solid var(--line);border-radius:13px;background:var(--panel);transition:transform .2s,border-color .2s}.card:hover{transform:translateY(-3px);border-color:var(--accent)}.card a{display:block;color:inherit;text-decoration:none}.poster{display:block;width:100%;height:220px;object-fit:cover;background:#202a38}.body{padding:10px}.title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800}.meta{margin-top:5px;color:var(--muted);font-size:13px}.empty,.error{padding:24px;border:1px dashed var(--line);border-radius:13px;color:var(--muted);text-align:center}
+    @media(max-width:600px){.wrap{width:calc(100% - 22px);padding-top:14px}.head{gap:14px;padding:13px;margin:18px 0 20px}.collection-poster{width:92px;height:138px}.head h1{font-size:23px}.grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}.poster{height:165px}.body{padding:8px}.title{font-size:14px}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="/">← العودة إلى الرئيسية</a>
+    <header id="collectionHead" class="head" aria-live="polite">
+      <div class="muted">جارٍ تحميل السلسلة…</div>
+    </header>
+    <section id="movieGrid" class="grid" aria-label="أفلام السلسلة"></section>
+  </main>
+  <script>
+    const COLLECTION_ID = {{ collection_id|int }};
+    const DEFAULT_POSTER = '/static/img/logo.png';
+    const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+    function poster(value){const raw=String(value||'').trim();if(!raw)return DEFAULT_POSTER;if(/^https?:\/\//i.test(raw)||raw.startsWith('/static/')||raw.startsWith('/api/'))return raw;if(raw.startsWith('/posters/'))return '/posters/'+raw.slice(9).split('/').filter(Boolean).map(encodeURIComponent).join('/');return 'https://image.tmdb.org/t/p/w500/'+raw.split('/').filter(Boolean).map(encodeURIComponent).join('/');}
+    async function load(){const head=document.getElementById('collectionHead'),grid=document.getElementById('movieGrid');try{const response=await fetch(`/api/movie-collection/${COLLECTION_ID}`,{cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error||'تعذر فتح المجموعة');document.title=`${data.title||'سلسلة أفلام'} — MarzouqiFlix`;head.innerHTML=`<img class="collection-poster" src="${esc(poster(data.poster))}" alt="بوستر ${esc(data.title)}" onerror="this.src='${DEFAULT_POSTER}'"><div><h1>${esc(data.title||'سلسلة أفلام')}</h1><div class="muted">الأفلام المرتبطة بهذه السلسلة والمتوفرة في مكتبتك.</div><div class="count"><i class="fa-solid fa-film" aria-hidden="true"></i>${Number(data.count||0).toLocaleString('ar')} أفلام</div></div>`;const items=Array.isArray(data.items)?data.items:[];if(!items.length){grid.innerHTML='<div class="empty">لا توجد أفلام متاحة حاليًا في هذه السلسلة.</div>';return;}grid.innerHTML=items.map(item=>{const id=Number(item.id);if(!Number.isInteger(id)||id<=0)return '';const title=item.title||'فيلم';const meta=[item.year,item.rating!=null?`التقييم ${Number(item.rating).toFixed(1)}`:''].filter(Boolean).join(' • ');return `<article class="card"><a href="/watch/${id}" aria-label="تشغيل ${esc(title)}"><img class="poster" src="${esc(poster(item.poster))}" alt="ملصق ${esc(title)}" loading="lazy" onerror="this.src='${DEFAULT_POSTER}'"><div class="body"><div class="title">${esc(title)}</div><div class="meta">${esc(meta||'فيلم')}</div></div></a></article>`}).join('');}catch(error){head.innerHTML=`<div class="error">${esc(error.message)}</div>`;grid.innerHTML='';}}
+    load();
+  </script>
+  <script src="{{ url_for('static', filename='js/pwa.js') }}?v=20261113-pwa5" defer></script>
+</body>
+</html>

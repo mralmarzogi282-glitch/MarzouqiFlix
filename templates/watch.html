@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>MarzouqiFlix | مشاهدة</title>
+
+  <link rel="stylesheet" href="/static/css/fonts.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+  <style>
+    :root {
+      --bg: #040404;
+      --panel: #0b0b0b;
+      --muted: #a8a8a8;
+      --text: #f5f5f5;
+      --accent1: #ff9f1c;
+      --accent2: #ffd166;
+      --card: #0f0f10;
+      --red: #C50202;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Tajawal', sans-serif;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    .site-header {
+      background: linear-gradient(90deg, rgba(0,0,0,0.4), rgba(0,0,0,0.7));
+      border-bottom: 1px solid rgba(255,159,28,0.08);
+      position: fixed;
+      top: 0;
+      width: 100%;
+      z-index: 1000;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      backdrop-filter: blur(6px);
+    }
+
+    .logo { display: flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 800; }
+    .logo i { color: var(--accent1); }
+    .logo span { color: var(--text); }
+
+    .nav-btns { display: flex; gap: 12px; }
+    .nav-btn {
+      background: rgba(255,255,255,0.05);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.08);
+      padding: 8px 16px;
+      border-radius: 10px;
+      text-decoration: none;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.25s ease;
+    }
+    .nav-btn:hover { background: rgba(255,159,28,0.15); color: var(--accent1); border-color: rgba(255,159,28,0.3); }
+
+    .container {
+      max-width: 1400px;
+      margin: 100px auto 20px;
+      padding: 0 20px;
+      display: flex;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
+    .main-content { flex: 1; min-width: 300px; }
+    .episodes-panel {
+      width: 320px;
+      min-width: 280px;
+      background: var(--panel);
+      border-radius: 12px;
+      padding: 16px;
+      border: 1px solid rgba(255,159,28,0.08);
+      max-height: 80vh;
+      overflow-y: auto;
+      display: block;
+    }
+    .episodes-panel.hidden { display: none !important; }
+
+    .episodes-panel h3 {
+      margin-bottom: 16px;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .season-item, .episode-item {
+      padding: 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .season-item:hover, .episode-item:hover { background: rgba(255,255,255,0.03); }
+    .season-item.active, .episode-item.active { background: rgba(255,159,28,0.15); color: var(--accent1); }
+
+    .video-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16/9;
+      background: #000;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+      margin-bottom: 20px;
+    }
+
+    .watch-progress-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 4px;
+      background: rgba(0,0,0,0.3);
+      z-index: 10;
+    }
+    .watch-progress-fill {
+      height: 100%;
+      background: var(--accent1);
+      width: 0%;
+      transition: width 0.2s;
+    }
+
+    #videoPlayer {
+      width: 100%;
+      height: 100%;
+      outline: none;
+      background: #000;
+    }
+
+    .action-panel {
+      display: flex;
+      gap: 16px;
+      margin-top: 20px;
+      padding: 18px;
+      background: var(--panel);
+      border-radius: 12px;
+      border: 1px solid rgba(255,159,28,0.08);
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: space-between;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.05);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.08);
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .btn:hover { background: rgba(255,159,28,0.15); color: var(--accent1); border-color: rgba(255,159,28,0.3); }
+    .btn.accent { background: rgba(255,159,28,0.2); color: var(--accent1); }
+
+    .interaction-panel {
+      margin-top: 24px;
+      background: var(--panel);
+      padding: 18px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,159,28,0.08);
+    }
+    .interaction-stats { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px; color:var(--muted); font-size:13px; }
+    .interaction-message { min-height:20px; margin:6px 0; color:var(--accent1); font-size:13px; }
+    .rating-summary { color:var(--muted); font-size:13px; }
+    .rating-input {
+      display: flex;
+      gap: 4px;
+      margin: 10px 0;
+    }
+    .star { font-size: 24px; cursor: pointer; color: #555; background:transparent; border:0; padding:0 2px; line-height:1; }
+    .star.active { color: var(--accent1); }
+
+    .comments-section h4 { margin-bottom: 12px; }
+    .comment { padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+    .comment p { margin:5px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.6; }
+    .comment small { color:var(--muted); margin-inline-start:8px; }
+    .comment-name { width:100%; padding:10px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); color:var(--text); margin-top:10px; }
+    textarea {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      color: var(--text);
+      margin-top: 8px;
+      resize: vertical;
+      min-height: 60px;
+    }
+
+    .loader, .error-message {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--muted);
+      font-size: 18px;
+    }
+
+    footer {
+      background: var(--panel);
+      border-top: 1px solid rgba(255,159,28,0.03);
+      color: var(--muted);
+      text-align: center;
+      padding: 20px;
+      margin-top: 40px;
+      font-size: 14px;
+    }
+
+    .quality-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:12px}.quality-toolbar select{min-width:128px;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:#151515;color:var(--text);font:inherit}.quality-toolbar[hidden]{display:none}
+    @media (max-width: 980px) { .container { flex-direction: column; } .episodes-panel { width: 100%; } }
+    @media (max-width: 560px) { .site-header{padding:10px 12px}.logo{font-size:18px}.nav-btn{min-height:40px;padding:7px 9px;font-size:12px}.container{margin-top:78px;padding:0 10px;gap:12px}.video-wrapper{border-radius:10px;margin-bottom:12px}.action-panel{margin-top:12px;padding:12px;gap:10px}.action-panel>div{min-width:0!important}.action-panel h3{font-size:16px!important}.action-panel .btn{flex:1 1 120px;justify-content:center;min-height:42px}.quality-toolbar{width:100%;justify-content:space-between}.quality-toolbar select{flex:1;min-width:0}.interaction-panel,.episodes-panel{padding:12px;border-radius:10px} }
+  </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile-brand.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app-themes.css') }}?v=20261101-themes1">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive-polish.css') }}?v=20261104-pwa4">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}?v=20261104-pwa4">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/app-icon-192.png') }}?v=20261104-pwa4">
+  <meta name="theme-color" content="#ff9f1c">
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="logo"><i class="fas fa-play-circle"></i> <span>Marzouqi<span style="color: var(--accent1);">Flix</span></span></div>
+    <div class="nav-btns">
+      <a href="#" id="detailsLink" class="nav-btn"><i class="fas fa-info-circle"></i> التفاصيل</a>
+      <a href="/" class="nav-btn"><i class="fas fa-arrow-right"></i> الرئيسية</a>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="main-content">
+      <div id="watch-content">
+        <div class="loader">جارٍ تحميل المحتوى...</div>
+      </div>
+
+      <div class="interaction-panel">
+        <div class="interaction-stats" aria-live="polite">
+          <span><i class="fas fa-eye" aria-hidden="true"></i> المشاهدات: <strong id="viewCount">0</strong></span>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <button class="btn accent" id="likeBtn" type="button" aria-pressed="false"><i class="fas fa-thumbs-up" aria-hidden="true"></i> إعجاب <span id="likeCount">0</span></button>
+          <div>التقييم: <span class="rating-summary" id="ratingSummary">جارٍ التحميل…</span></div>
+          <div class="rating-input" id="ratingInput"></div>
+        </div>
+        <div class="interaction-message" id="interactionMessage" role="status" aria-live="polite"></div>
+
+        <div class="comments-section">
+          <h4>التعليقات (<span id="commentCount">0</span>)</h4>
+          <div id="commentsList"><p class="comment-empty">جارٍ تحميل التعليقات…</p></div>
+          <input class="comment-name" id="commentName" type="text" maxlength="40" placeholder="اسمك (اختياري)" autocomplete="name">
+          <textarea id="commentInput" maxlength="1000" placeholder="اكتب تعليقك (حتى 1000 حرف)…"></textarea>
+          <button class="btn" id="postCommentBtn" type="button" style="margin-top:8px;">نشر التعليق</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="episodes-panel" id="episodesPanel">
+      <h3 id="panelTitle">المواسم</h3>
+      <div id="episodesList">
+        <div class="loader" style="padding:20px;">جارٍ التحميل...</div>
+      </div>
+    </div>
+  </div>
+
+  <footer><p>&copy; <span id="year"></span> MarzouqiFlix. جميع الحقوق محفوظة.</p></footer>
+
+  <script>
+    const DEFAULT_POSTER = "/static/img/logo.png";
+    document.getElementById("year").textContent = new Date().getFullYear();
+
+    function escapeHTML(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+    }
+
+    function getPoster(item) {
+      if (!item) return DEFAULT_POSTER;
+      const p = item.poster || item.backdrop || item.image || item.logo;
+      if (!p) return DEFAULT_POSTER;
+      const pStr = String(p).trim();
+      if (/^https?:\/\//i.test(pStr)) return pStr;
+      const encodedPath = pStr.split('/').filter(part => part && part !== '.' && part !== '..').map(encodeURIComponent).join('/');
+      if (pStr.startsWith('/static/') || pStr.startsWith('/posters/') || pStr.startsWith('/api/')) return pStr;
+      if (pStr.startsWith('/')) return `https://image.tmdb.org/t/p/w500/${encodedPath}`;
+      return `/posters/${encodedPath}`;
+    }
+
+    function getVideoUrl(videoPath) {
+      if (!videoPath) return '';
+      if (videoPath.startsWith('http') || videoPath.startsWith('/')) return videoPath;
+      return `/media/${videoPath.split('/').map(encodeURIComponent).join('/')}`;
+    }
+
+    let activeHlsInstance = null;
+    let playerLoadGeneration = 0;
+    let hlsLibraryPromise = null;
+    function ensureHlsLibrary() {
+      if (window.Hls) return Promise.resolve(window.Hls);
+      if (hlsLibraryPromise) return hlsLibraryPromise;
+      hlsLibraryPromise = new Promise(resolve => {
+        const script = document.createElement('script');
+        script.src = '/static/vendor/hls-1.7.4.min.js';
+        script.async = true;
+        script.onload = () => resolve(window.Hls || null);
+        script.onerror = () => { hlsLibraryPromise = null; resolve(null); };
+        document.head.appendChild(script);
+      });
+      return hlsLibraryPromise;
+    }
+
+    async function initiateDownload(videoUrl, title) {
+      if (!videoUrl) return alert('رابط الفيديو غير متوفر');
+      const a = document.createElement('a');
+      a.href = videoUrl;
+      a.download = `${title.replace(/[/\\?%*:|"<>]/g, '_')}.mp4`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    function shareContent(title, url) {
+      if (navigator.share) {
+        navigator.share({ title, url }).catch(console.warn);
+      } else {
+        const popup = document.createElement('div');
+        popup.innerHTML = `
+          <div style="position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);z-index:9999;display:flex;justify-content:center;align-items:center;">
+            <div style="background:var(--panel);padding:20px;border-radius:12px;max-width:300px;width:90%;">
+              <h4 style="margin-bottom:12px;color:var(--accent1);">شارك عبر:</h4>
+              <a href="https://wa.me/?text=${encodeURIComponent(`شاهد: ${title} ${url}`)}" target="_blank" style="display:block;margin:8px;padding:10px;background:#25D366;color:white;text-align:center;border-radius:8px;text-decoration:none;">واتساب</a>
+              <a href="https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(title)}" target="_blank" style="display:block;margin:8px;padding:10px;background:#0088cc;color:white;text-align:center;border-radius:8px;text-decoration:none;">تليجرام</a>
+              <button onclick="this.parentElement.parentElement.remove()" style="width:100%;margin-top:12px;padding:8px;background:var(--panel);border:1px solid var(--muted);border-radius:8px;color:var(--text);">إغلاق</button>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(popup);
+      }
+    }
+
+    async function loadVideoPlayer(item, parentTitle = null) {
+      const generation = ++playerLoadGeneration;
+      if (activeHlsInstance) {
+        activeHlsInstance.destroy();
+        activeHlsInstance = null;
+      }
+      const videoUrl = getVideoUrl(item.video_path || item.video);
+      if (!videoUrl) {
+        document.getElementById('watch-content').innerHTML = `<p class="error-message">رابط الفيديو غير متوفر</p>`;
+        return;
+      }
+
+      let subtitleTracks = [];
+      let hlsManifestUrl = null;
+      if (Number.isInteger(Number(item.id)) && Number(item.id) > 0) {
+        const contentId = Number(item.id);
+        const [subtitleResult, hlsResult] = await Promise.allSettled([
+          fetch(`/api/content/${contentId}/subtitles`, { credentials: 'same-origin' }).then(response => response.ok ? response.json() : []),
+          fetch(`/api/content/${contentId}/hls`, { credentials: 'same-origin' }).then(response => response.ok ? response.json() : null),
+        ]);
+        if (subtitleResult.status === 'fulfilled' && Array.isArray(subtitleResult.value)) {
+          subtitleTracks = subtitleResult.value.filter(track => track && typeof track.url === 'string' && typeof track.label === 'string' && typeof track.language === 'string');
+        }
+        if (hlsResult.status === 'fulfilled' && hlsResult.value?.status === 'ready' && typeof hlsResult.value.manifest_url === 'string') {
+          hlsManifestUrl = hlsResult.value.manifest_url;
+        }
+      }
+      if (generation !== playerLoadGeneration) return;
+      const poster = getPoster(item);
+      const title = item.episode_title || item.title || 'بدون عنوان';
+      const displayTitle = parentTitle ? `${parentTitle} - ${title}` : title;
+      const progressKey = `watch_${item.id}`;
+
+      const subtitleMarkup = subtitleTracks.map(track => `
+            <track kind="subtitles" src="${escapeHTML(track.url)}" srclang="${escapeHTML(track.language || 'und')}" label="${escapeHTML(track.label)}"${track.default ? ' default' : ''}>
+          `).join('');
+      document.getElementById('watch-content').innerHTML = `
+        <div class="video-wrapper">
+          <video id="videoPlayer" controls playsinline webkit-playsinline poster="${escapeHTML(poster)}" preload="metadata">
+            ${subtitleMarkup}
+            متصفحك لا يدعم تشغيل الفيديو.
+          </video>
+          <div class="watch-progress-bar">
+            <div id="progressFill" class="watch-progress-fill"></div>
+          </div>
+        </div>
+        <div class="action-panel">
+          <div style="flex:1; min-width:200px;">
+            <h3 style="font-size:18px; font-weight:700;">${escapeHTML(displayTitle)}</h3>
+            ${parentTitle ? `<div style="color:var(--muted); font-size:14px;">${escapeHTML(parentTitle)}</div>` : ''}
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button class="btn" id="captionsBtn" type="button" aria-pressed="false"${subtitleTracks.length ? '' : ' disabled'}><i class="fas fa-closed-captioning" aria-hidden="true"></i> تشغيل الترجمة</button>
+            <button class="btn" id="downloadBtn"><i class="fas fa-download"></i> تنزيل</button>
+            <button class="btn" id="shareBtn"><i class="fas fa-share-alt"></i> مشاركة</button><label class="quality-toolbar" id="watchQualityControl" hidden><span>جودة البث</span><select id="watchQualitySelect" aria-label="جودة البث"><option value="-1">تلقائي</option></select></label>
+          </div>
+        </div>
+      `;
+
+      const video = document.getElementById('videoPlayer');
+      const progressFill = document.getElementById('progressFill');
+      const captionsButton = document.getElementById('captionsBtn');
+      const qualityToolbar = document.getElementById('watchQualityControl');
+      const qualitySelect = document.getElementById('watchQualitySelect');
+      const nativeTracks = Array.from(video.textTracks).filter(track => track.kind === 'subtitles');
+      const syncCaptionsButton = () => {
+        const enabled = nativeTracks.some(track => track.mode === 'showing');
+        captionsButton.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+        captionsButton.classList.toggle('accent', enabled);
+        captionsButton.innerHTML = `<i class="fas fa-closed-captioning" aria-hidden="true"></i> ${enabled ? 'إيقاف الترجمة' : 'تشغيل الترجمة'}`;
+      };
+      video.textTracks.addEventListener('change', syncCaptionsButton);
+      captionsButton.addEventListener('click', () => {
+        const isShowing = nativeTracks.some(track => track.mode === 'showing');
+        if (isShowing) {
+          nativeTracks.forEach(track => { track.mode = 'disabled'; });
+        } else {
+          const selectedTrack = nativeTracks.find(track => track.mode === 'showing') || nativeTracks.find(track => track.label === 'ترجمة عامة') || nativeTracks[0];
+          nativeTracks.forEach(track => { track.mode = track === selectedTrack ? 'showing' : 'disabled'; });
+        }
+        syncCaptionsButton();
+      });
+      syncCaptionsButton();
+      let usingHlsPlayback = false;
+      const useDirectSource = () => {
+        if (activeHlsInstance) {
+          activeHlsInstance.destroy();
+          activeHlsInstance = null;
+        }
+        usingHlsPlayback = false;
+        video.src = videoUrl;
+        video.load();
+      };
+      video.addEventListener('error', () => {
+        if (usingHlsPlayback) {
+          if (activeHlsInstance) return;
+          useDirectSource();
+          return;
+        }
+        let notice = document.getElementById('codecNotice');
+        if (!notice) {
+          notice = document.createElement('p');
+          notice.id = 'codecNotice';
+          notice.setAttribute('role', 'status');
+          notice.style.cssText = 'margin:12px 0;padding:14px;border:1px solid rgba(255,159,28,.35);border-radius:10px;color:#f2d6a2;background:#21180d;line-height:1.7';
+          video.closest('.video-wrapper').after(notice);
+        }
+        notice.textContent = 'قد لا يدعم متصفح هذا الجهاز ترميز هذا الملف. جرّب فتح التطبيق بمتصفح حديث أو استخدم زر «تنزيل» لتشغيله بمشغل وسائط خارجي.';
+      });
+      const resetQualityToolbar = () => {
+        qualitySelect.replaceChildren(new Option('تلقائي', '-1'));
+        qualitySelect.value = '-1';
+        qualityToolbar.hidden = true;
+      };
+      const populateQualityToolbar = hls => {
+        const levels = Array.isArray(hls?.levels) ? hls.levels : [];
+        const seen = new Set();
+        const items = levels.map((level, index) => {
+          const height = Number(level.height);
+          const bitrate = Number(level.bitrate);
+          return { index, label: height > 0 ? `${height}p` : bitrate > 0 ? `${Math.round(bitrate / 1000)} kbps` : `المستوى ${index + 1}` };
+        }).filter(item => !seen.has(item.label) && seen.add(item.label));
+        if (!items.length) { resetQualityToolbar(); return; }
+        qualitySelect.replaceChildren(new Option('تلقائي', '-1'));
+        items.forEach(item => qualitySelect.appendChild(new Option(item.label, String(item.index))));
+        qualitySelect.value = '-1';
+        qualityToolbar.hidden = false;
+      };
+      const attachPlaybackSource = async () => {
+        resetQualityToolbar();
+        if (!hlsManifestUrl) {
+          useDirectSource();
+          return;
+        }
+        const nativeHls = video.canPlayType('application/vnd.apple.mpegurl');
+        if (nativeHls && 'ManagedMediaSource' in window) {
+          usingHlsPlayback = true;
+          video.src = hlsManifestUrl;
+          video.load();
+          return;
+        }
+        const HlsLibrary = await ensureHlsLibrary();
+        if (generation !== playerLoadGeneration) return;
+        if (HlsLibrary && HlsLibrary.isSupported()) {
+          const hls = new HlsLibrary({
+            startLevel: 0,
+            capLevelToPlayerSize: true,
+            abrEwmaDefaultEstimate: 500000,
+            maxBufferLength: 24,
+            backBufferLength: 30,
+          });
+          activeHlsInstance = hls;
+          usingHlsPlayback = true;
+          let networkRetried = false;
+          let mediaRecovered = false;
+          hls.on(HlsLibrary.Events.ERROR, (_event, data) => {
+            if (!data.fatal) return;
+            if (data.type === HlsLibrary.ErrorTypes.NETWORK_ERROR && !networkRetried) {
+              networkRetried = true;
+              hls.startLoad();
+              return;
+            }
+            if (data.type === HlsLibrary.ErrorTypes.MEDIA_ERROR && !mediaRecovered) {
+              mediaRecovered = true;
+              hls.recoverMediaError();
+              return;
+            }
+            if (activeHlsInstance === hls) useDirectSource();
+          });
+          hls.on(HlsLibrary.Events.MANIFEST_PARSED, () => populateQualityToolbar(hls));
+          qualitySelect.addEventListener('change', () => {
+            const level = Number(qualitySelect.value);
+            hls.currentLevel = Number.isInteger(level) ? level : -1;
+          });
+          hls.attachMedia(video);
+          hls.loadSource(hlsManifestUrl);
+          return;
+        }
+        if (nativeHls) {
+          usingHlsPlayback = true;
+          video.src = hlsManifestUrl;
+          video.load();
+          return;
+        }
+        useDirectSource();
+      };
+      attachPlaybackSource();
+      const viewKey = `viewed_${item.id}`;
+      const viewCounter = document.getElementById('viewCount');
+      if (viewCounter) viewCounter.textContent = Number(item.views || 0).toLocaleString('ar');
+      let alreadyViewed = false;
+      try { alreadyViewed = sessionStorage.getItem(viewKey) === '1'; } catch (_) {}
+      if (!alreadyViewed) {
+        fetch(`/api/content/${Number(item.id)}/view`, {method: 'POST', credentials: 'same-origin'})
+          .then(response => response.ok ? response.json() : null)
+          .then(result => {
+            if (!result) return;
+            if (viewCounter) viewCounter.textContent = Number(result.views || 0).toLocaleString('ar');
+            try { sessionStorage.setItem(viewKey, '1'); } catch (_) {}
+          })
+          .catch(() => {});
+      }
+
+      const saved = localStorage.getItem(progressKey);
+      if (saved) {
+        const p = JSON.parse(saved);
+        video.addEventListener('loadedmetadata', () => {
+          if (p.currentTime < video.duration) video.currentTime = p.currentTime;
+        });
+      }
+
+      video.addEventListener('timeupdate', () => {
+        if (video.duration > 0) {
+          const percent = (video.currentTime / video.duration) * 100;
+          progressFill.style.width = `${percent}%`;
+          localStorage.setItem(progressKey, JSON.stringify({ currentTime: video.currentTime }));
+        }
+      });
+
+      video.addEventListener('ended', () => {
+        localStorage.removeItem(progressKey);
+      });
+
+      document.getElementById('downloadBtn').onclick = () => initiateDownload(videoUrl, displayTitle);
+      document.getElementById('shareBtn').onclick = () => shareContent(displayTitle, window.location.href);
+    }
+
+    // تُجلب بيانات المواسم والحلقات من الفهرس المحلي، لا من مسارات الملفات.
+    async function fetchEpisodesByContentId(contentId) {
+      try {
+        const res = await fetch(`/api/series/${Number(contentId)}`);
+        if (!res.ok) return null;
+        const data = await res.json();
+        return Array.isArray(data.episodes) ? data.episodes : [];
+      } catch (e) {
+        console.error('فشل جلب حلقات المسلسل:', e);
+      }
+      return null;
+    }
+
+    function groupEpisodesBySeason(episodes) {
+      const seasons = {};
+      episodes.forEach((ep, index) => {
+        const season = Number(ep.season_number) || 1;
+        if (!seasons[season]) {
+          seasons[season] = { id: season, title: `الموسم ${season}`, episodes: [] };
+        }
+        if (!ep.episode_number) ep.episode_number = index + 1;
+        seasons[season].episodes.push(ep);
+      });
+      return Object.values(seasons).sort((a, b) => a.id - b.id);
+    }
+
+    // ===== عرض المواسم =====
+    function renderSeasons(seriesTitle, seasons, initialEpisodeId = null, autoSelect = true) {
+      const list = document.getElementById('episodesList');
+      const titleEl = document.getElementById('panelTitle');
+      titleEl.textContent = 'المواسم';
+
+      list.innerHTML = seasons.map(season => `
+        <div class="season-item" data-season="${Number(season.id) || 0}">
+          <span>${escapeHTML(season.title)}</span>
+        </div>
+      `).join('');
+
+      list.querySelectorAll('.season-item').forEach(el => {
+        el.addEventListener('click', () => {
+          const seasonId = parseInt(el.dataset.season);
+          const season = seasons.find(s => s.id === seasonId);
+          if (season) {
+            list.querySelectorAll('.season-item').forEach(node => node.classList.remove('active'));
+            el.classList.add('active');
+            const selectedId = season.episodes.some(ep => Number(ep.id) === Number(initialEpisodeId)) ? initialEpisodeId : null;
+            renderEpisodesForSeason(season, seriesTitle, seasons, selectedId);
+          }
+        });
+      });
+      if (autoSelect) {
+        const initialSeason = seasons.find(season => season.episodes.some(ep => Number(ep.id) === Number(initialEpisodeId))) || seasons[0];
+        const initialSeasonElement = initialSeason && list.querySelector(`[data-season="${Number(initialSeason.id)}"]`);
+        if (initialSeasonElement) initialSeasonElement.click();
+      }
+    }
+
+    // ===== عرض حلقات موسم معين =====
+    function renderEpisodesForSeason(season, seriesTitle, allSeasons, selectedEpisodeId = null) {
+      const list = document.getElementById('episodesList');
+      const titleEl = document.getElementById('panelTitle');
+      titleEl.textContent = season.title;
+
+      // فرز الحلقات حسب رقم الحلقة
+      const sortedEpisodes = [...season.episodes].sort((a, b) => {
+        const aNum = Number(a.episode_number) || 0;
+        const bNum = Number(b.episode_number) || 0;
+        return aNum - bNum;
+      });
+
+      list.innerHTML = sortedEpisodes.map((ep, index) => {
+        const epNum = Number(ep.episode_number) || index + 1;
+        return `
+          <div class="episode-item ${Number(ep.id) === Number(selectedEpisodeId) ? 'active' : ''}" data-id="${Number(ep.id) || 0}">
+            <span>الحلقة ${epNum}</span>
+            <span>${escapeHTML(ep.title || 'بدون عنوان')}</span>
+          </div>
+        `;
+      }).join('');
+
+      list.querySelectorAll('.episode-item').forEach(el => {
+        el.addEventListener('click', () => {
+          const id = parseInt(el.dataset.id);
+          const ep = sortedEpisodes.find(e => Number(e.id) === id);
+          if (ep) {
+            document.querySelectorAll('.episode-item').forEach(x => x.classList.remove('active'));
+            el.classList.add('active');
+            loadVideoPlayer(ep, `${seriesTitle} - ${season.title}`);
+          }
+        });
+      });
+
+      // زر العودة إلى المواسم
+      const backBtn = document.createElement('button');
+      backBtn.className = 'btn';
+      backBtn.style.marginBottom = '12px';
+      backBtn.innerHTML = '<i class="fas fa-arrow-right"></i> العودة إلى المواسم';
+      backBtn.onclick = () => renderSeasons(seriesTitle, allSeasons, null, false);
+      list.prepend(backBtn);
+    }
+
+    // ===== التفاعل =====
+    async function initInteraction(contentId) {
+      const base = `/api/content/${Number(contentId)}`;
+      const likeButton = document.getElementById('likeBtn');
+      const ratingInput = document.getElementById('ratingInput');
+      const commentsList = document.getElementById('commentsList');
+      const message = document.getElementById('interactionMessage');
+      const showMessage = text => { message.textContent = text || ''; };
+      const requestJSON = async (url, options = {}) => {
+        const response = await fetch(url, {
+          credentials: 'same-origin', ...options,
+          headers: { Accept: 'application/json', ...(options.headers || {}) }
+        });
+        let data = {};
+        try { data = await response.json(); } catch (_) {}
+        if (!response.ok) throw new Error(data.error || 'تعذر حفظ التفاعل. حاول مرة أخرى.');
+        return data;
+      };
+      const renderLike = data => {
+        likeButton.setAttribute('aria-pressed', data.liked ? 'true' : 'false');
+        likeButton.classList.toggle('active', Boolean(data.liked));
+        likeButton.innerHTML = `<i class="fas fa-thumbs-up" aria-hidden="true"></i> ${data.liked ? 'أعجبك' : 'إعجاب'} <span>${Number(data.likes || 0).toLocaleString('ar')}</span>`;
+      };
+      const renderRating = data => {
+        const selected = Number(data.user_rating || 0);
+        ratingInput.querySelectorAll('.star').forEach(star => {
+          const active = Number(star.dataset.value) <= selected;
+          star.classList.toggle('active', active);
+          star.setAttribute('aria-pressed', active && Number(star.dataset.value) === selected ? 'true' : 'false');
+        });
+        const summary = document.getElementById('ratingSummary');
+        summary.textContent = Number(data.rating_count || 0)
+          ? `${Number(data.rating_average || 0).toLocaleString('ar', { maximumFractionDigits: 1 })}/10 · ${Number(data.rating_count).toLocaleString('ar')} تقييم`
+          : 'لا توجد تقييمات بعد';
+      };
+      const appendComment = comment => {
+        const item = document.createElement('article');
+        item.className = 'comment';
+        const author = document.createElement('strong');
+        author.textContent = comment.display_name || 'زائر';
+        const date = document.createElement('small');
+        const parsedDate = comment.created_at ? new Date(comment.created_at) : null;
+        date.textContent = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toLocaleString('ar') : '';
+        const body = document.createElement('p');
+        body.textContent = comment.body || '';
+        item.append(author, date, body);
+        commentsList.appendChild(item);
+      };
+      const renderComments = data => {
+        commentsList.replaceChildren();
+        document.getElementById('commentCount').textContent = Number(data.total || 0).toLocaleString('ar');
+        if (!data.comments || !data.comments.length) {
+          const empty = document.createElement('p');
+          empty.className = 'comment-empty';
+          empty.textContent = 'لا توجد تعليقات بعد. كن أول من يعلّق.';
+          commentsList.appendChild(empty);
+          return;
+        }
+        data.comments.forEach(appendComment);
+      };
+
+      for (let value = 1; value <= 10; value++) {
+        const star = document.createElement('button');
+        star.type = 'button';
+        star.className = 'star';
+        star.textContent = '★';
+        star.dataset.value = String(value);
+        star.setAttribute('aria-label', `قيّم المحتوى ${value} من 10`);
+        star.setAttribute('aria-pressed', 'false');
+        star.addEventListener('click', async () => {
+          ratingInput.querySelectorAll('.star').forEach(button => { button.disabled = true; });
+          try {
+            const data = await requestJSON(`${base}/rating`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rating: value }) });
+            renderRating(data);
+            showMessage('تم حفظ تقييمك.');
+          } catch (error) { showMessage(error.message); }
+          finally { ratingInput.querySelectorAll('.star').forEach(button => { button.disabled = false; }); }
+        });
+        ratingInput.appendChild(star);
+      }
+
+      likeButton.addEventListener('click', async () => {
+        likeButton.disabled = true;
+        try { renderLike(await requestJSON(`${base}/like`, { method: 'POST' })); showMessage('تم تحديث إعجابك.'); }
+        catch (error) { showMessage(error.message); }
+        finally { likeButton.disabled = false; }
+      });
+
+      document.getElementById('postCommentBtn').addEventListener('click', async () => {
+        const button = document.getElementById('postCommentBtn');
+        const bodyInput = document.getElementById('commentInput');
+        const body = bodyInput.value.trim();
+        if (!body) { showMessage('اكتب تعليقاً قبل النشر.'); bodyInput.focus(); return; }
+        button.disabled = true;
+        try {
+          const result = await requestJSON(`${base}/comments`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ display_name: document.getElementById('commentName').value.trim(), body })
+          });
+          const empty = commentsList.querySelector('.comment-empty');
+          if (empty) empty.remove();
+          appendComment(result.comment);
+          document.getElementById('commentCount').textContent = Number(result.total || 0).toLocaleString('ar');
+          bodyInput.value = '';
+          showMessage('تم نشر تعليقك.');
+        } catch (error) { showMessage(error.message); }
+        finally { button.disabled = false; }
+      });
+
+      try {
+        const data = await requestJSON(`${base}/engagement`, { cache: 'no-store' });
+        renderLike(data);
+        renderRating(data);
+        document.getElementById('viewCount').textContent = Number(data.views || 0).toLocaleString('ar');
+        renderComments(await requestJSON(`${base}/comments`, { cache: 'no-store' }));
+      } catch (error) {
+        commentsList.textContent = 'تعذر تحميل التفاعلات. تحقق من الاتصال ثم أعد تحميل الصفحة.';
+        showMessage(error.message);
+      }
+    }
+
+    // ===== التحميل الرئيسي =====
+    async function fetchWatchData() {
+      const id = window.location.pathname.split('/').pop();
+      if (!id) {
+        document.getElementById('watch-content').innerHTML = `<p class="error-message">معرّف غير صالح</p>`;
+        return;
+      }
+      document.getElementById('detailsLink').href = `/details/${encodeURIComponent(id)}`;
+
+      try {
+        const res = await fetch(`/api/content/${id}`);
+        if (!res.ok) throw new Error('المحتوى غير موجود');
+        const item = await res.json();
+
+        const episodesPanel = document.getElementById('episodesPanel');
+        const contentType = (item.type || '').trim();
+        const isSeries = Boolean(item.is_series) || contentType.includes('مسلسل') || contentType.toLowerCase() === 'series';
+
+        if (!isSeries) {
+          await loadVideoPlayer(item);
+          episodesPanel.classList.add('hidden');
+        } else {
+          episodesPanel.classList.remove('hidden');
+          let episodes = await fetchEpisodesByContentId(item.id);
+          if (!episodes || episodes.length === 0) {
+            episodes = [{
+              id: item.id,
+              title: item.episode_title || item.title || 'الحلقة 1',
+              episode_title: item.episode_title,
+              season_number: item.season_number || 1,
+              episode_number: item.episode_number || 1,
+              video: item.video,
+              mime_type: item.mime_type,
+              poster: item.poster,
+              is_series: true
+            }];
+          }
+          const seriesTitle = item.series_title || item.title || 'مسلسل';
+          const seasons = groupEpisodesBySeason(episodes);
+
+          if (seasons.length > 0) {
+            const selectedEpisode = episodes.find(ep => Number(ep.id) === Number(item.id)) || episodes[0];
+            renderSeasons(seriesTitle, seasons, selectedEpisode.id);
+            const selectedSeason = seasons.find(season => season.episodes.some(ep => Number(ep.id) === Number(selectedEpisode.id))) || seasons[0];
+            if (selectedEpisode && selectedSeason) {
+              await loadVideoPlayer(selectedEpisode, `${seriesTitle} - ${selectedSeason.title}`);
+            }
+          } else {
+            document.getElementById('watch-content').innerHTML = `<p class="error-message">لا توجد حلقات متاحة</p>`;
+          }
+        }
+
+        initInteraction(item.id);
+
+      } catch (err) {
+        console.error('خطأ:', err);
+        document.getElementById('watch-content').innerHTML = `<p class="error-message">فشل تحميل المحتوى: ${escapeHTML(err.message)}</p>`;
+        document.getElementById('episodesPanel').classList.add('hidden');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', fetchWatchData);
+  </script>
+  {% include "_creator_footer.html" %}
+</body>
+</html>

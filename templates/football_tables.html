@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f3f5f8">
+  <meta name="description" content="ترتيب الفرق وهدافو البطولات المتاحة على MarzouqiFlix">
+  <title>ترتيب الفرق والهدافون | MarzouqiFlix</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/fonts.css') }}">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <style>
+    :root{color-scheme:light;--bg:#f3f5f8;--paper:#fff;--ink:#172235;--muted:#778397;--line:#e4e8ef;--green:#087f5b;--navy:#14243a;--shadow:0 8px 26px #1b2b4410}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:'Tajawal',Tahoma,Arial,sans-serif}a{color:inherit;text-decoration:none}button,select{font:inherit}
+    .topbar{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line)}.top-inner{max-width:1440px;min-height:72px;margin:auto;padding:10px 26px;display:flex;align-items:center;gap:18px}.brand{display:flex;align-items:center;gap:10px;min-width:200px}.brand-icon{width:42px;height:42px;display:grid;place-items:center;border-radius:12px;background:var(--navy);color:#fff;font-size:18px}.brand-name{font-size:19px;font-weight:900}.brand-sub{font-size:10px;color:var(--muted);margin-top:2px}.nav{display:flex;align-items:center;gap:4px;overflow:auto}.nav a{white-space:nowrap;padding:9px 10px;border-radius:8px;color:#657287;font-size:12px;font-weight:800}.nav a:hover,.nav a.active{background:#eaf5f1;color:var(--green)}
+    .wrap{max-width:1440px;margin:auto;padding:0 26px 45px}.hero{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:24px 0 17px;padding:22px 24px;background:#fff;border:1px solid var(--line);border-radius:15px;box-shadow:var(--shadow)}.eyebrow{font-size:11px;color:var(--green);font-weight:900;letter-spacing:.5px}.hero h1{font-size:clamp(24px,3vw,31px);margin:7px 0 5px;font-weight:900}.hero p{margin:0;color:var(--muted);font-size:13px;line-height:1.8}.hero-mark{flex:none;width:58px;height:58px;border-radius:16px;display:grid;place-items:center;background:#eef4f1;color:var(--green);font-size:25px}
+    .panel{background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:18px}.league-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:13px}.league-toolbar label{font-size:13px;color:#4d5b70;font-weight:900}.league-select{min-width:min(520px,100%);height:44px;padding:0 12px;border:1px solid var(--line);border-radius:9px;background:#fff;color:#26344a;outline:none}.league-select:focus{border-color:#78aa96;box-shadow:0 0 0 3px #087f5b16}.refresh-button{height:42px;padding:0 13px;border:1px solid var(--line);border-radius:9px;background:#fff;color:#526177;font-weight:800;cursor:pointer}.refresh-button i{color:var(--green);margin-left:5px}.refresh-button:hover{background:#f4f8f6;border-color:#c9ded5}.refresh-button:disabled{opacity:.65;cursor:wait}
+    .league-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0 12px}.league-tab{min-height:40px;display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid var(--line);border-radius:9px;background:#fff;color:#5f6d80;font-weight:800;cursor:pointer}.league-tab:hover{background:#f5f8f7;color:#294d3f}.league-tab.active{background:var(--navy);border-color:var(--navy);color:#fff}.league-status{min-height:38px;margin:5px 0 12px;padding:10px 12px;border:1px solid #d8eee5;border-radius:9px;background:#edf7f3;color:#39735e;font-size:11px;line-height:1.7}.league-status.error{background:#fff3f2;border-color:#f0d8d5;color:#a14a48}
+    .league-table-wrap{overflow:auto;border:1px solid var(--line);border-radius:11px;background:#fff}.league-table{border-collapse:collapse;width:100%;min-width:760px;font-size:13px}.league-table th{background:#f5f7f9;color:#647187;text-align:right;padding:12px 13px;white-space:nowrap;font-weight:900}.league-table td{padding:11px 13px;border-top:1px solid #edf0f4;color:#344156;white-space:nowrap}.league-table tbody tr{transition:background .15s}.league-table tbody tr:hover{background:#f8faf9}.league-table td:first-child{color:#65748a;font-weight:900}.league-team,.league-player{font-weight:900;color:#1e2d43}.league-points,.league-goals{color:var(--green);font-weight:900}.league-team-cell{display:flex;align-items:center;gap:8px;min-width:150px}.league-team-cell img{width:24px;height:24px;object-fit:contain;flex:none}.empty{padding:24px 12px!important;text-align:center;color:var(--muted)!important;white-space:normal!important}.footer{text-align:center;color:#929dac;font-size:10px;padding:22px 0 4px}
+    @media(max-width:850px){.top-inner{padding-inline:15px;gap:10px}.brand{min-width:0}.nav{flex:1}.wrap{padding-inline:15px}}
+    @media(max-width:650px){.top-inner{flex-wrap:wrap;padding:9px 12px;gap:7px}.brand{flex:1}.nav{order:3;width:100%;flex:none;overflow:auto;flex-wrap:nowrap}.nav a{padding:8px;font-size:11px}.wrap{padding:0 11px 32px}.hero{margin:14px 0 12px;padding:17px 15px;align-items:flex-start}.hero h1{font-size:25px}.hero p{font-size:12px}.hero-mark{width:44px;height:44px;border-radius:12px;font-size:20px}.panel{padding:12px}.league-toolbar{align-items:stretch}.league-toolbar label{width:100%}.league-select{width:100%;min-width:0}.refresh-button{width:100%}.league-tabs{display:grid;grid-template-columns:1fr 1fr}.league-tab{justify-content:center;padding-inline:7px;font-size:12px}.league-table{min-width:700px}.league-table th,.league-table td{padding:10px}.league-status{font-size:10px}}
+  </style>
+</head>
+<body>
+<header class="topbar"><div class="top-inner">
+  <a class="brand" href="/"><span class="brand-icon"><i class="fa-solid fa-futbol"></i></span><span><span class="brand-name">MarzouqiFlix</span><span class="brand-sub">SPORTS CENTER</span></span></a>
+  <nav class="nav" aria-label="التنقل الرئيسي"><a href="/">الرئيسية</a><a href="/live">جدول المباريات</a><a href="/watch-live">القنوات والبث</a><a href="/football/competitions">البطولات</a><a href="/sports-news">أخبار الرياضة</a><a class="active" href="/football/tables" aria-current="page">الترتيب والهدافون</a></nav>
+</div></header>
+<main class="wrap">
+  <section class="hero"><div><div class="eyebrow">MARZOUQIFLIX · جداول كرة القدم</div><h1>ترتيب الفرق والهدافون</h1><p>اختر البطولة لعرض ترتيب الفرق أو قائمة الهدافين. أسماء الفرق باللغة العربية وتُعرض الشعارات عند توفرها.</p></div><span class="hero-mark"><i class="fa-solid fa-ranking-star"></i></span></section>
+  <section class="panel" aria-labelledby="leagueDataHeading">
+    <div class="league-toolbar"><label id="leagueDataHeading" for="leagueCompetition">البطولة</label><select class="league-select" id="leagueCompetition"><optgroup label="البطولات العربية والإفريقية والمنتخبات" id="arabicCompetitions"><option value="sportapi-pending" disabled>جارٍ تحميل البطولات…</option></optgroup><optgroup label="بطولات أخرى متاحة" id="otherCompetitions"><option value="PL">الدوري الإنجليزي الممتاز</option><option value="PD">الدوري الإسباني</option><option value="BL1">الدوري الألماني</option><option value="SA">الدوري الإيطالي</option><option value="FL1">الدوري الفرنسي</option><option value="CL">دوري أبطال أوروبا</option><option value="DED">الدوري الهولندي</option><option value="PPL">الدوري البرتغالي</option><option value="BSA">الدوري البرازيلي</option><option value="ELC">دوري البطولة الإنجليزية</option></optgroup></select><button class="refresh-button" id="refreshTables" type="button"><i class="fa-solid fa-rotate"></i> تحديث البيانات</button></div>
+    <div class="league-tabs" role="tablist" aria-label="بيانات البطولة"><button class="league-tab active" data-league-view="standings" type="button"><i class="fa-solid fa-list-ol"></i> ترتيب الفرق</button><button class="league-tab" data-league-view="scorers" type="button"><i class="fa-solid fa-futbol"></i> الهدافون</button></div>
+    <div class="league-status" id="leagueDataStatus" role="status" aria-live="polite">جارٍ تحميل ترتيب الفرق…</div>
+    <div class="league-table-wrap"><table class="league-table"><thead id="leagueTableHead"></thead><tbody id="leagueTableRows"><tr><td class="empty">جارٍ التحميل…</td></tr></tbody></table></div>
+  </section>
+  <footer class="footer">تُجمع البيانات من المصادر المتصلة وتُحدّث عند فتح الصفحة أو اختيار بطولة · التوقيت المعروض هو توقيت اليمن (UTC+3)</footer>
+</main>
+<script>
+(() => {
+  let activeLeagueView = 'standings';
+  let leagueRequestId = 0;
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+
+  function renderLeagueTable(kind, rows) {
+    const definitions = kind === 'standings'
+      ? [['position','المركز'],['team','الفريق','league-team'],['played','لعب'],['won','فاز'],['draw','تعادل'],['lost','خسر'],['goals_for','له'],['goals_against','عليه'],['goal_difference','الفارق'],['points','النقاط','league-points']]
+      : [['position','المركز'],['player','اللاعب','league-player'],['team','الفريق','league-team'],['played','لعب'],['goals','الأهداف','league-goals'],['assists','التمريرات الحاسمة'],['penalties','ركلات الجزاء']];
+    const head = document.getElementById('leagueTableHead');
+    const body = document.getElementById('leagueTableRows');
+    const headerRow = document.createElement('tr');
+    definitions.forEach(([, label]) => { const th = document.createElement('th'); th.textContent = label; headerRow.appendChild(th); });
+    head.replaceChildren(headerRow); body.replaceChildren();
+    if (!rows.length) { const row = document.createElement('tr'); const cell = document.createElement('td'); cell.colSpan = definitions.length; cell.className = 'empty'; cell.textContent = 'لا توجد بيانات متاحة لهذه البطولة حاليًا.'; row.appendChild(cell); body.appendChild(row); return; }
+    rows.forEach(item => {
+      const row = document.createElement('tr');
+      definitions.forEach(([key, , className]) => {
+        const cell = document.createElement('td'); if (className) cell.className = className;
+        const value = item[key];
+        if (key === 'team' && item.team_logo) { cell.classList.add('league-team-cell'); const image = document.createElement('img'); image.src = item.team_logo; image.alt = ''; image.loading = 'lazy'; image.onerror = () => image.remove(); cell.appendChild(image); }
+        cell.appendChild(document.createTextNode(value == null || value === '' ? '—' : String(value))); row.appendChild(cell);
+      });
+      body.appendChild(row);
+    });
+  }
+
+  async function loadLeagueData(kind = activeLeagueView, force = false) {
+    const requestId = ++leagueRequestId;
+    const competition = document.getElementById('leagueCompetition').value;
+    const status = document.getElementById('leagueDataStatus');
+    const refreshButton = document.getElementById('refreshTables');
+    status.classList.remove('error');
+    status.textContent = kind === 'standings' ? 'جارٍ تحميل ترتيب الفرق…' : 'جارٍ تحميل الهدافين…';
+    document.getElementById('leagueTableRows').innerHTML = '<tr><td class="empty">جارٍ التحميل…</td></tr>';
+    refreshButton.disabled = true;
+    try {
+      const params = new URLSearchParams({type:kind, competition}); if (force) params.set('refresh','1');
+      const response = await fetch(`/api/live/tables?${params}`, {cache:'no-store', headers:{Accept:'application/json'}});
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'تعذر تحميل بيانات البطولة.');
+      if (requestId !== leagueRequestId) return;
+      renderLeagueTable(kind, Array.isArray(data.rows) ? data.rows : []);
+      const refreshed = new Date(data.updated_at || Date.now()).toLocaleTimeString('ar', {timeZone:'Asia/Aden',hour:'2-digit',minute:'2-digit'});
+      status.textContent = `${data.competition || 'البطولة'}${data.season ? ` · ${data.season}` : ''} · المصدر: ${data.source || 'المصادر المتصلة'} · آخر تحديث ${refreshed} بتوقيت اليمن${data.stale ? ' · بيانات محفوظة مؤقتاً' : ''}`;
+    } catch (error) {
+      if (requestId !== leagueRequestId) return;
+      renderLeagueTable(kind, []); status.textContent = error.message; status.classList.add('error');
+    } finally { if (requestId === leagueRequestId) refreshButton.disabled = false; }
+  }
+
+  async function loadAllCompetitions() {
+    const arabicGroup = document.getElementById('arabicCompetitions');
+    const otherGroup = document.getElementById('otherCompetitions');
+    try {
+      const response = await fetch('/api/football/leagues?kind=all&available=false', {cache:'no-store',headers:{Accept:'application/json'}});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'تعذر جلب قائمة البطولات.');
+      const rows = (data.leagues || []).filter(item => item.sportapi_id && (item.has_standings || item.sportapi_has_standings));
+      const preferred = rows.filter(item => item.is_arabic || item.is_african || /caf|africa|arab|أفريقيا|إفريقيا|عرب|مصر|السعود|المغرب|الجزائر|تونس|قطر|الإمارات|العراق|الأردن|دولي|منتخب/i.test(`${item.name||''} ${item.nameAr||''} ${item.countryAr||''}`));
+      const preferredIds = new Set(preferred.map(item => String(item.sportapi_id)));
+      const other = rows.filter(item => !preferredIds.has(String(item.sportapi_id)));
+      const sortRows = list => list.sort((a,b) => String(a.countryAr||a.country||'').localeCompare(String(b.countryAr||b.country||''),'ar') || String(a.nameAr||a.name||'').localeCompare(String(b.nameAr||b.name||''),'ar'));
+      sortRows(preferred); sortRows(other);
+      const addOptions = (group, list) => list.forEach(item => { const option=document.createElement('option'); option.value=`sportapi-${item.sportapi_id}`; option.textContent=`${item.nameAr||item.name} · ${item.countryAr||item.country||'دولي'}`; option.dataset.catalog='1'; group.appendChild(option); });
+      arabicGroup.replaceChildren();
+      if (!preferred.length) { const option=document.createElement('option'); option.value='sportapi-unavailable'; option.textContent='لا توجد بطولات عربية/إفريقية متاحة حالياً'; option.disabled=true; arabicGroup.appendChild(option); }
+      addOptions(arabicGroup, preferred);
+      addOptions(otherGroup, other);
+      if (preferred.length) { const select=document.getElementById('leagueCompetition'); select.value=`sportapi-${preferred[0].sportapi_id}`; loadLeagueData(activeLeagueView); }
+    } catch (_) {
+      const option=document.createElement('option'); option.value='sportapi-unavailable'; option.textContent='تعذر تحميل قائمة البطولات؛ الخيارات العامة أدناه'; option.disabled=true; arabicGroup.replaceChildren(option);
+    }
+  }
+
+  document.querySelectorAll('.league-tab').forEach(button => button.addEventListener('click', () => {
+    activeLeagueView = button.dataset.leagueView;
+    document.querySelectorAll('.league-tab').forEach(tab => tab.classList.toggle('active', tab === button));
+    loadLeagueData(activeLeagueView);
+  }));
+  document.getElementById('leagueCompetition').addEventListener('change', () => loadLeagueData(activeLeagueView));
+  document.getElementById('refreshTables').addEventListener('click', () => loadLeagueData(activeLeagueView, true));
+  loadAllCompetitions();
+  loadLeagueData('standings');
+})();
+</script>
+</body>
+</html>

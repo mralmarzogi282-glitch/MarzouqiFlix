@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>MarzouqiFlix</title>
+
+  <!-- خط عربي محلي -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/fonts.css') }}">
+
+  <!-- Font Awesome (أيقونات) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+  <style>
+    :root{
+      --bg:#040404;
+      --panel:#0b0b0b;
+      --muted:#a8a8a8;
+      --text:#f5f5f5;
+      --accent1:#ff9f1c; /* برتقالي ذهبي */
+      --accent2:#ffd166; /* ذهبي فاتح */
+      --card:#0f0f10;
+      --radius:12px;
+      --red: #C50202; /* للتوافق مع صفحة الفئة */
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family:'Tajawal', system-ui, sans-serif;
+      background:linear-gradient(180deg,#030303 0%, #070707 100%);
+      color:var(--text);
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      line-height:1.4;
+    }
+    .welcome-modal{position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.72);backdrop-filter:blur(5px)}
+    .welcome-modal[hidden]{display:none}
+    .welcome-card{width:min(520px,100%);text-align:center;background:linear-gradient(145deg,#17120a,#0d0d0d);border:1px solid rgba(255,159,28,.42);border-radius:18px;padding:30px 24px;box-shadow:0 20px 80px #000}
+    .welcome-card i{font-size:34px;color:var(--accent1);margin-bottom:14px}.welcome-card h2{margin:0 0 10px;color:var(--accent2);font-size:24px}.welcome-card p{margin:0 0 22px;color:var(--text);font-size:18px;line-height:1.9;white-space:pre-wrap}.welcome-close{border:0;border-radius:10px;background:var(--accent1);color:#17110a;padding:10px 26px;font:inherit;font-weight:800;cursor:pointer}
+
+    /* ===== Header ===== */
+    .site-header{
+      position:fixed;
+      top:0; left:0; right:0;
+      background:linear-gradient(90deg, rgba(0,0,0,0.35), rgba(0,0,0,0.55));
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:8px 0;
+      z-index:1200;
+      border-bottom:1px solid rgba(255,159,28,0.06);
+      backdrop-filter: blur(4px);
+    }
+    .site-header > div {
+      width: 100%;
+      max-width: 1240px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+    }
+
+    /* Secondary Header for Categories */
+    .secondary-header{
+      position:fixed;
+      top:60px;
+      left:0; right:0;
+      background:rgba(0,0,0,0.7);
+      padding:6px 0;
+      z-index:1100;
+      border-bottom:1px solid rgba(255,159,28,0.04);
+      backdrop-filter: blur(4px);
+      display:flex;
+      justify-content:center;
+    }
+    .categories-menu{
+      display:flex;
+      gap:10px;
+      width:100%;
+      max-width: 1240px;
+      justify-content:center;
+      flex-wrap: wrap;
+      padding: 0 20px;
+    }
+    .category-item{
+      position:relative;
+    }
+    .category-item > a{
+      color:var(--text);
+      text-decoration:none;
+      padding:5px 9px;
+      border-radius:8px;
+      font-size:14px;
+      font-weight:600;
+      display:flex;
+      align-items:center;
+      gap:6px;
+      transition: all 0.3s ease;
+    }
+    .category-item > a:hover{
+      background:rgba(255,159,28,0.08);
+      color:var(--accent1);
+    }
+    .submenu{
+      display:none;
+      position:absolute;
+      top:100%;
+      right:0;
+      background:var(--panel);
+      border:1px solid rgba(255,159,28,0.1);
+      border-radius:8px;
+      min-width:160px;
+      box-shadow:0 8px 20px rgba(0,0,0,0.4);
+      z-index:1000;
+      padding:8px 0;
+    }
+	    .category-item:hover .submenu{
+	      display:block;
+	    }
+	    .mobile-nav-trigger,.mobile-nav-overlay{display:none}
+	    .mobile-nav-overlay[hidden]{display:none}
+	    .mobile-nav-overlay:not([hidden]){
+	      display:block; position:fixed; inset:0; z-index:1400;
+	      background:rgba(0,0,0,.68); backdrop-filter:blur(2px);
+	    }
+	    .mobile-nav-panel{
+	      position:absolute; top:0; right:0; width:min(360px,calc(100vw - 24px)); height:100%;
+	      overflow-y:auto; overscroll-behavior:contain; padding:calc(14px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));
+	      background:#101010; border-left:1px solid rgba(255,159,28,.2); box-shadow:-16px 0 45px #0009;
+	    }
+	    .mobile-nav-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;color:var(--accent2);font-weight:800;font-size:18px}
+	    .mobile-nav-close,.mobile-nav-subtoggle{
+	      display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;
+	      border:1px solid rgba(255,255,255,.12);border-radius:10px;background:#1b1b1b;color:var(--text);font:inherit;cursor:pointer;
+	    }
+	    .mobile-category-list{display:grid;gap:6px}
+	    .mobile-category-row{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px;align-items:center}
+	    .mobile-category-link,.mobile-subcategory-link{
+	      display:flex;align-items:center;gap:10px;min-height:46px;padding:9px 12px;border-radius:10px;
+	      color:var(--text);text-decoration:none;background:rgba(255,255,255,.035);
+	    }
+	    .mobile-category-link i,.mobile-subcategory-link i{color:var(--accent1)}
+	    .mobile-category-link:focus-visible,.mobile-subcategory-link:focus-visible,.mobile-nav-trigger:focus-visible,.mobile-nav-close:focus-visible,.mobile-nav-subtoggle:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+	    .mobile-nav-subtoggle[aria-expanded="true"] i{transform:rotate(180deg)}
+	    .mobile-nav-subtoggle i{transition:transform .18s ease}
+	    .mobile-submenu{display:grid;gap:5px;padding:6px 12px 8px 0}
+	    .mobile-submenu[hidden]{display:none}
+	    .mobile-subcategory-link{min-height:42px;background:rgba(255,255,255,.02);color:#d4d4d4}
+	    body.mobile-drawer-open{overflow:hidden;overscroll-behavior:none}
+	    .submenu a{
+      color:var(--muted);
+      padding:8px 15px;
+      text-decoration:none;
+      display:flex;
+      align-items:center;
+      gap:6px;
+      white-space:nowrap;
+      transition: all 0.3s ease;
+    }
+    .submenu a:hover{
+      background:rgba(255,159,28,0.06);
+      color:var(--text);
+    }
+
+    .logo{
+      display:flex; gap:8px; align-items:center;
+    }
+    .logo i{font-size:22px; color:var(--accent1); transform-origin:center; animation:brand-pulse 2.6s ease-in-out infinite; filter:drop-shadow(0 0 7px rgba(255,159,28,.35))}
+    .site-brand-image{width:32px;height:32px;object-fit:contain;border-radius:8px;flex:none}
+    .logo span{font-weight:800; font-size:18px; color:var(--text); animation:brand-glow 3s ease-in-out infinite}
+    @keyframes brand-pulse{0%,100%{transform:scale(1) rotate(0);filter:drop-shadow(0 0 5px rgba(255,159,28,.25))}50%{transform:scale(1.12) rotate(-8deg);filter:drop-shadow(0 0 14px rgba(255,159,28,.8))}}
+    @keyframes brand-glow{0%,100%{text-shadow:0 0 0 rgba(255,159,28,0)}50%{text-shadow:0 0 12px rgba(255,159,28,.45)}}
+    .main-menu{display:flex; gap:8px; align-items:center}
+    .main-menu a{color:var(--muted); text-decoration:none; padding:5px 7px; border-radius:8px; font-size:14px; transition: all 0.3s ease;}
+    .main-menu a:hover{color:var(--text); background:rgba(255,159,28,0.06)}
+    .main-menu a i{color:var(--accent1); margin-left:6px}
+    .header-actions{display:flex; gap:7px; align-items:center}
+    .search-box{position:relative}
+    .search-box input{
+      width:230px; padding:7px 34px 7px 10px; border-radius:20px;
+      border:1px solid rgba(255,255,255,0.04); background:rgba(255,255,255,0.02); color:var(--text);
+      transition: all 0.3s ease;
+    }
+    .search-box input:focus {
+      outline: none;
+      border-color: var(--accent1);
+      background: rgba(255,255,255,0.05);
+    }
+    .search-box i{position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--muted)}
+    .btn-cta{background:linear-gradient(90deg,var(--accent1),var(--accent2)); color:#111; padding:6px 11px; border-radius:10px; font-size:13px; font-weight:700; border:none; cursor:pointer; transition: all 0.3s ease;}
+    .btn-cta:hover {transform: translateY(-2px); box-shadow: 0 4px 12px rgba(255, 159, 28, 0.3);}
+
+    .page-top-spacer{height:104px}
+
+    /* ===== HERO SLIDER ===== */
+    .hero-wrap{
+      margin-top:0;
+      width:100%;
+      position:relative;
+      overflow:hidden;
+      height:62vh;
+      min-height:420px;
+      display:block;
+    }
+    .hero-slide{
+      position:absolute; inset:0;
+      z-index:0;
+      background-size:cover; background-position:center;
+      transition:opacity .7s ease, transform 1.1s ease;
+      opacity:0; transform:scale(1.045);
+      pointer-events:none;
+    }
+    .hero-slide.active{z-index:1; opacity:1; transform:scale(1); pointer-events:auto}
+    .hero-overlay{
+      position:absolute; inset:0;
+      background:linear-gradient(180deg, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.55) 50%, rgba(2,0,0,0.88) 100%);
+      pointer-events:none;
+    }
+    .hero-content{
+      position:absolute;
+      bottom:10%;
+      right:6%;
+      z-index:5;
+      max-width:700px;
+      text-align:right;
+      color:var(--text);
+      padding:18px;
+    }
+    .hero-content h1{
+      font-size:clamp(22px,4vw,42px);
+      margin:0 0 10px;
+      letter-spacing:0.2px;
+      text-shadow: 0 6px 22px rgba(0,0,0,0.6);
+    }
+    .hero-meta{display:flex; gap:12px; align-items:center; color:var(--muted); margin-bottom:12px; font-weight:600}
+    .hero-desc{color:#e9e1d6; max-width:600px; opacity:0.95; margin-bottom:16px; line-height:1.6;}
+    .hero-buttons{display:flex; gap:12px; align-items:center}
+    .hero-slide.active .hero-content h1{animation:heroRiseIn .55s .06s both}
+    .hero-slide.active .hero-meta{animation:heroRiseIn .5s .14s both}
+    .hero-slide.active .hero-desc{animation:heroRiseIn .55s .22s both}
+    .hero-slide.active .hero-buttons{animation:heroRiseIn .55s .3s both}
+    .watch-btn, .details-btn{
+      padding:12px 18px; border-radius:10px; font-weight:700; text-decoration:none; cursor:pointer; border:none;
+      transition: all 0.3s ease;
+    }
+    .watch-btn{background:linear-gradient(90deg,var(--accent1),var(--accent2)); color:#111}
+    .watch-btn:hover {transform: translateY(-2px); box-shadow: 0 4px 12px rgba(255, 159, 28, 0.4);}
+    .details-btn{background:transparent; color:var(--text); border:1px solid rgba(255,255,255,0.06)}
+    .details-btn:hover{background:rgba(255,255,255,0.05); transform: translateY(-2px);}
+
+    .hero-nav{
+      position:absolute; inset:auto 18px auto 18px; top:50%;
+      transform:translateY(-50%); display:flex; justify-content:space-between; width:calc(100% - 36px); z-index:6; pointer-events:none;
+    }
+    .hero-arrow{
+      pointer-events:all;
+      background:rgba(0,0,0,0.45); color:var(--text); border:none; width:48px; height:48px; border-radius:50%;
+      display:flex; align-items:center; justify-content:center; font-size:22px; cursor:pointer;
+      box-shadow:0 6px 22px rgba(0,0,0,0.6);
+      transition: all 0.3s ease;
+    }
+    .hero-arrow:hover{background:rgba(0,0,0,0.75); transform: scale(1.1);}
+
+    @keyframes heroRiseIn{
+      from{opacity:0; transform:translateY(18px); filter:blur(3px)}
+      to{opacity:1; transform:translateY(0); filter:blur(0)}
+    }
+    @media (prefers-reduced-motion: reduce){
+      .hero-slide{transition:none}
+      .hero-slide.active .hero-content h1,
+      .hero-slide.active .hero-meta,
+      .hero-slide.active .hero-desc,
+      .hero-slide.active .hero-buttons{animation:none}
+    }
+
+    .container{
+      max-width:1240px; margin:18px auto; padding:18px;
+    }
+
+    .category-section{
+      margin:28px 0;
+      position:relative;
+    }
+    .category-header{
+      display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px;
+    }
+    .section-title{
+      font-size:18px; font-weight:800; color:var(--text);
+      display:flex; align-items:center; gap:12px;
+    }
+    .section-title i{color:var(--accent1)}
+    .section-title-link{display:inline-flex;align-items:center;gap:8px;min-width:0;color:inherit;text-decoration:none;border-radius:8px;padding:3px 6px;margin:-3px -6px;transition:background .18s,color .18s}
+    .section-title-link:hover,.section-title-link:focus-visible{background:rgba(255,159,28,.1);color:var(--accent2);outline:none}
+    .section-open-icon{font-size:11px;color:var(--accent1);opacity:.7}
+    .section-controls{display:flex; gap:8px; align-items:center}
+    .scroll-btn{
+      background:linear-gradient(90deg, rgba(0,0,0,0.5), rgba(0,0,0,0.6));
+      border:1px solid rgba(255,255,255,0.03);
+      color:var(--text); width:44px; height:44px; border-radius:8px; display:flex;
+      align-items:center; justify-content:center; cursor:pointer; font-size:18px;
+      opacity:0; transform:translateY(4px); transition:all .22s;
+    }
+    .category-section:hover .scroll-btn{opacity:1; transform:translateY(0)}
+    .scroll-btn:hover {background:linear-gradient(90deg, rgba(0,0,0,0.7), rgba(0,0,0,0.8));}
+
+    .movies-slider{
+      display:flex; gap:10px; overflow-x:auto; scroll-behavior:smooth; padding-bottom:10px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--accent1) transparent;
+    }
+    .movies-slider::-webkit-scrollbar{height:8px}
+    .movies-slider::-webkit-scrollbar-track{background: transparent;}
+    .movies-slider::-webkit-scrollbar-thumb{background:linear-gradient(90deg,var(--accent1),var(--accent2)); border-radius:6px}
+    .movie-card{
+      min-width:160px; width:160px; background:var(--card); border-radius:10px; overflow:hidden; box-shadow:0 8px 30px rgba(0,0,0,0.6);
+      transition:transform .28s ease, box-shadow .28s ease; cursor:pointer;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .movie-card:hover{
+      transform:translateY(-8px) scale(1.06);
+      box-shadow:0 18px 40px rgba(0,0,0,0.75);
+    }
+    .movie-card img{
+      width:100%; height:240px; object-fit:cover; display:block;
+      transition: transform 0.3s ease;
+    }
+    .movie-card:hover img {
+      transform: scale(1.05);
+    }
+    .movie-info{
+      padding:10px; text-align:center;
+    }
+    .movie-info h3{
+      font-size:15px; margin:6px 0 2px; font-weight:700; color:var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .movie-sub{
+      font-size:13px; color:var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* === العناصر الثابتة (التقييم + النوع) === */
+    .movie-badge {
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      display: flex;
+      gap: 4px;
+      z-index: 2;
+    }
+    .rating-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      background: var(--red);
+      color: white;
+      font-weight: bold;
+      font-size: 11px;
+      border-radius: 50%;
+    }
+    .episode-count-badge, .group-count-badge {
+      position: absolute;
+      top: 7px;
+      left: 7px;
+      z-index: 3;
+      max-width: calc(100% - 48px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      padding: 4px 7px;
+      border-radius: 6px;
+      color: #111;
+      background: linear-gradient(135deg, var(--accent1), var(--accent2));
+      font-size: 10px;
+      font-weight: 800;
+      box-shadow: 0 2px 8px rgba(0,0,0,.45);
+    }
+    .type-badge {
+      display: inline-block;
+      background: var(--red);
+      color: white;
+      font-size: 11px;
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    /* === التفاصيل التي تظهر عند التحويم === */
+    .movie-details-overlay {
+      position: absolute;
+      bottom: 48px;
+      left: 0;
+      right: 0;
+      background: linear-gradient(to top, rgba(0,0,0,0.9), transparent);
+      padding: 16px 12px 28px;
+      color: white;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.3s, transform 0.3s;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .movie-card:hover .movie-details-overlay {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .movie-details-overlay h3 {
+      font-size: 16px;
+      margin: 0 0 8px;
+      font-weight: 700;
+    }
+    .movie-details-overlay p {
+      font-size: 13px;
+      opacity: 0.9;
+      margin: 0 0 12px;
+      max-height: 60px;
+      overflow: hidden;
+      line-height: 1.4;
+    }
+    .movie-details-overlay .btns {
+      display: flex;
+      gap: 8px;
+    }
+    .movie-details-overlay .btn {
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      display: inline-block;
+      transition: all 0.3s ease;
+    }
+    .movie-details-overlay .watch-btn {
+      background: linear-gradient(90deg, var(--accent1), var(--accent2));
+      color: #111;
+    }
+    .movie-details-overlay .details-btn {
+      background: transparent;
+      color: white;
+      border: 1px solid rgba(255,255,255,0.3);
+    }
+    .movie-details-overlay .btn:hover {
+      transform: translateY(-2px);
+    }
+
+    /* تحسينات للشاشات الصغيرة */
+    @media (max-width:1024px){
+      .hero-content{right:5%; left:5%; bottom:8%}
+      .movie-card{min-width:140px; width:140px}
+      .movie-card img{height:210px}
+      .site-header > div {padding: 0 15px;}
+      .categories-menu {padding: 0 15px;}
+    }
+	    @media (max-width:768px){
+	      .site-header{padding:6px 0}
+	      .site-header > div{gap:8px;padding:0 12px}
+	      .secondary-header{display:none}
+	      .mobile-nav-trigger{display:inline-flex;align-items:center;justify-content:center;flex:0 0 44px;width:44px;height:44px;border:1px solid rgba(255,159,28,.24);border-radius:10px;background:rgba(255,159,28,.08);color:var(--accent2);font-size:19px;cursor:pointer}
+	      .logo{flex:0 1 auto;white-space:nowrap}
+	      .main-menu{display:none}
+	      .header-actions{flex:0 1 auto;min-width:0}
+	      .search-box input{width:180px}
+	      .hero-wrap{height:58vh; min-height:390px}
+	      .hero-content{bottom:8%; right:6%; left:6%; max-width:unset; text-align:right}
+	      .hero-content h1{font-size:clamp(29px,7.4vw,36px);line-height:1.2;font-weight:900;max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 4px 18px rgba(0,0,0,.95)}
+      .movie-card{min-width:115px; width:115px}
+      .movie-card img{height:173px}
+      .categories-menu{gap:7px; padding:0 10px;}
+      .category-item > a{padding:4px 7px; font-size:12px;}
+      .main-menu {gap: 8px;}
+      .main-menu a {font-size: 14px; padding: 6px 8px;}
+      .hero-buttons {flex-direction: column; align-items: flex-start;}
+    }
+	    @media (max-width:640px){
+	      .page-top-spacer{height:60px}
+      .search-box input{width:140px}
+      .movie-card{min-width:98px; width:98px}
+      .movie-card img{height:147px}
+      .header-actions {gap: 8px;}
+      .btn-cta {font-size: 12px; padding: 6px 10px;}
+	      .logo span{font-size:18px;font-weight:900}
+      .logo i{font-size:22px}
+      .main-menu{gap:2px}
+      .main-menu a{font-size:11px;padding:5px 6px;white-space:nowrap}
+      .main-menu a i{margin-left:3px}
+	      .search-box input{width:110px;padding-right:30px}
+	    }
+	    @media (max-width:380px){
+	      .site-header > div{padding:0 8px;gap:6px}
+	      .header-actions{gap:5px}
+	      .search-box{display:none}
+	      .btn-cta{font-size:11px;padding:6px 8px;white-space:nowrap}
+	      .logo{gap:5px}.logo span{font-size:16px;font-weight:900}
+      .hero-content{padding:12px}.hero-content h1{font-size:26px}
+	    }
+
+    .mobile-live-link,.mobile-news-link{display:none;align-items:center;justify-content:center;gap:5px;min-height:38px;padding:6px 10px;border:1px solid rgba(43,194,232,.42);border-radius:9px;background:rgba(43,194,232,.12);color:#a6ecfb;text-decoration:none;font-size:12px;font-weight:800;white-space:nowrap}
+    .mobile-live-link i,.mobile-news-link i{color:#54d9f2}
+    @media (max-width:768px){.mobile-live-link,.mobile-news-link{display:inline-flex}}
+    @media (max-width:380px){.mobile-live-link,.mobile-news-link{width:38px;padding:6px}.mobile-live-link span,.mobile-news-link span{display:none}}
+    @media (max-width:768px){
+      .category-section{margin:12px 0;padding:12px 0;border:1px solid rgba(255,159,28,.1);border-radius:14px;background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.012))}
+      .category-header{padding:0 12px 9px;align-items:center}
+      .section-title{font-size:16px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .section-controls{gap:5px}
+      .scroll-btn{width:34px;height:34px;border-radius:9px}
+      .movies-slider{gap:10px;padding:2px 12px 9px;scroll-padding-inline:12px;scroll-snap-type:x proximity;overscroll-behavior-inline:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+      .movies-slider::-webkit-scrollbar{display:none}
+      .movie-card{flex:0 0 118px;min-width:118px;width:118px;scroll-snap-align:start;border-radius:11px;transform:none!important}
+      .movie-card img{height:177px;border-radius:10px}
+      .movie-card .movie-title{font-size:12px;line-height:1.4;margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+      .movie-card .movie-sub{font-size:10px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .movie-details-overlay{display:none!important}
+    }
+    @media (max-width:380px){.category-section{margin:9px 0;padding:10px 0}.category-header{padding-inline:10px}.movies-slider{padding-inline:10px;gap:8px}.movie-card{flex-basis:104px;min-width:104px;width:104px}.movie-card img{height:156px}}
+    @media (prefers-reduced-motion: reduce){.logo i,.logo span{animation:none!important}}
+
+    /* تحسينات التحميل */
+    #loadingScreenSmall{
+      position:fixed; inset:0; z-index:1300; display:grid; place-items:center;
+      padding:24px; background:radial-gradient(circle at 50% 38%,#1d1b18 0,#080808 68%);
+      opacity:1; visibility:visible; transition:opacity .28s ease,visibility .28s ease;
+    }
+    #loadingScreenSmall.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
+    #loadingScreenSmall .box{
+      width:min(340px,100%); display:grid; justify-items:center; gap:12px; text-align:center;
+      padding:26px 22px; border:1px solid #ff9f1c35; border-radius:22px;
+      color:#f7f5f0; background:linear-gradient(155deg,#181a1d,#101114); box-shadow:0 22px 70px #000a;
+    }
+    #loadingScreenSmall .splash-icon{width:82px;height:82px;border-radius:22px;box-shadow:0 8px 28px #0008}
+    #loadingScreenSmall .splash-name{font-size:24px;font-weight:900;letter-spacing:.2px;color:#fff}
+    #loadingScreenSmall .splash-tagline{font-size:14px;color:#c4bdb2}
+    #loadingScreenSmall .splash-loading{display:flex;align-items:center;gap:10px;color:#ffbd5e;font-size:13px;margin-top:3px}
+    .loading-spinner {
+      width: 20px;
+      height: 20px;
+      border: 2px solid transparent;
+      border-top: 2px solid var(--accent1);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    /* تحسينات للعناوين الطويلة */
+    .movie-title {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: block;
+    }
+
+    /* رسالة عندما لا يوجد محتوى */
+    .no-content {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+      font-size: 16px;
+    }
+    .no-content i {
+      font-size: 48px;
+      margin-bottom: 15px;
+      color: var(--accent1);
+    }
+  </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile-brand.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app-themes.css') }}?v=20261101-themes1">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive-polish.css') }}?v=20261104-pwa4">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}?v=20261104-pwa4">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="MarzouqiFlix">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/app-icon-192.png') }}?v=20261104-pwa4">
+  <meta name="theme-color" content="#ff9f1c">
+  <link rel="icon" type="image/png" href="{{ site_logo_url }}">
+</head>
+<body>
+  <div id="loadingScreenSmall" role="status" aria-live="polite" aria-label="جارٍ بدء MarzouqiFlix">
+    <div class="box">
+      <img class="splash-icon" src="{{ url_for('static', filename='img/app-icon-192.png') }}" alt="">
+      <div class="splash-name">MarzouqiFlix</div>
+      <div class="splash-tagline">مكتبتك في مكان واحد</div>
+      <div class="splash-loading"><span class="loading-spinner" aria-hidden="true"></span><span>جارٍ تجهيز الصفحة الرئيسية…</span></div>
+    </div>
+  </div>
+
+  <!-- Header -->
+	  <header class="site-header" role="banner">
+	    <div>
+	      <button class="mobile-nav-trigger" id="mobileNavOpen" type="button" aria-label="فتح قائمة التصنيفات" aria-controls="mobileNavOverlay" aria-expanded="false">
+	        <i class="fa-solid fa-bars" aria-hidden="true"></i>
+	      </button>
+	      <div class="logo">
+        <img src="{{ site_logo_url }}" alt="" class="site-brand-image" loading="eager">
+        <span>Marzouqi<span style="color:var(--accent1)">Flix</span></span>
+      </div>
+
+      <nav class="main-menu" role="navigation" aria-label="التنقل الرئيسي">
+        <a href="/trending"><i class="fa-solid fa-fire" aria-hidden="true"></i>ترند الأفلام والمسلسلات</a>
+        <a href="/live"><i class="fa-regular fa-calendar-check" aria-hidden="true"></i>جدول المباريات</a>
+        <a href="/watch-live"><i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i>القنوات والبث</a>
+        <a href="/sports-news"><i class="fa-regular fa-newspaper" aria-hidden="true"></i>أخبار الرياضة</a>
+        <a href="/collections-actors"><i class="fa-solid fa-layer-group" aria-hidden="true"></i>السلاسل والممثلون</a>
+      </nav>
+
+      <div class="header-actions">
+        <a class="mobile-live-link" href="/live" aria-label="فتح جدول المباريات"><i class="fa-regular fa-calendar-check" aria-hidden="true"></i><span>المباريات</span></a>
+        <a class="mobile-news-link" href="/sports-news" aria-label="فتح الأخبار الرياضية"><i class="fa-regular fa-newspaper" aria-hidden="true"></i><span>الأخبار</span></a>
+        <div class="search-box" role="search">
+          <input id="searchBox" placeholder="ابحث عن فيلم أو مسلسل أو ممثل أو مخرج..." />
+          <i class="fas fa-search"></i>
+        </div>
+        <button class="btn-cta" id="authBtn">تسجيل دخول</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Secondary Header for Categories -->
+	  <nav class="secondary-header" role="navigation" aria-label="أقسام الموقع">
+	    <div class="categories-menu" id="categoriesMenuContainer">
+	      <!-- سيتم ملؤه ديناميكيًا -->
+	    </div>
+	  </nav>
+	  <div class="mobile-nav-overlay" id="mobileNavOverlay" hidden aria-hidden="true">
+	    <aside class="mobile-nav-panel" id="mobileNavPanel" role="dialog" aria-modal="true" aria-label="قائمة التصنيفات">
+	      <div class="mobile-nav-heading"><span>التصنيفات</span><button class="mobile-nav-close" id="mobileNavClose" type="button" aria-label="إغلاق قائمة التصنيفات"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>
+	      <nav class="mobile-category-list" id="mobileCategoriesMenu" aria-label="التصنيفات"></nav>
+	    </aside>
+	  </div>
+
+  <div class="page-top-spacer"></div>
+
+  <!-- HERO -->
+  <section class="hero-wrap" id="heroWrap" aria-label="السلايدر الرئيسي">
+    <div class="hero-nav">
+      <button class="hero-arrow" id="prevHero" aria-label="السابق">❮</button>
+      <button class="hero-arrow" id="nextHero" aria-label="التالي">❯</button>
+    </div>
+  </section>
+
+  <!-- Main Content -->
+  <main class="container" id="mainContainer">
+    <!-- سيتم ملؤه ديناميكيًا -->
+  </main>
+
+  <div class="welcome-modal" id="welcomeMessageModal" hidden role="dialog" aria-modal="true" aria-labelledby="welcomeMessageTitle">
+    <div class="welcome-card"><i class="fa-solid fa-heart" aria-hidden="true"></i><h2 id="welcomeMessageTitle">مرحباً بك</h2><p id="welcomeMessageBody"></p><button class="welcome-close" id="welcomeMessageClose" type="button">متابعة</button></div>
+  </div>
+
+  <footer style="text-align:center; padding:26px 12px; color:var(--muted); border-top:1px solid rgba(255,159,28,0.03); margin-top:40px">
+    &copy; <span id="yearNow"></span> MarzouqiFlix — جميع الحقوق محفوظة.
+  </footer>
+
+
+  <script>
+    // إعدادات API
+    const HERO_API = "/api/content?sort_by=latest&limit=5";
+    const TMDB_HERO_API = "/api/tmdb/trending";
+    const CATEGORIES_API = "/api/categories";
+    const MOVIES_BY_CAT_API = (id) => `/api/content?subcategory_id=${id}`;
+    const DEFAULT_POSTER = "/static/img/logo.png";
+
+    // نقاط نهاية الأنمي الجديدة
+    const LATEST_ANIME_API = "/api/content?type=أنمي&sort_by=latest&limit=18";
+    const ANIME_MOVIES_API = "/api/content?type=أنمي&sort_by=latest&limit=18";
+    const ANIME_SERIES_API = "/api/series?type=أنمي&sort_by=latest&limit=18";
+
+    document.getElementById('yearNow').textContent = new Date().getFullYear();
+
+    // أدوات مساعدة
+    function safeText(s, max = 220) {
+      if (!s) return "";
+      s = String(s).trim();
+      if (s.length <= max) return s;
+      return s.slice(0, max).replace(/\s+[^\s]*$/, '') + '...';
+    }
+
+    function escapeHTML(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+    }
+
+    function getPoster(item) {
+      if (!item) return DEFAULT_POSTER;
+      const p = item.poster || item.backdrop || item.image || item.logo;
+      if (!p) return DEFAULT_POSTER;
+      const pStr = String(p).trim();
+
+      if (/^https?:\/\//i.test(pStr)) {
+        return pStr;
+      }
+      const encodedPath = pStr.split('/').filter(part => part && part !== '.' && part !== '..').map(encodeURIComponent).join('/');
+      if (pStr.startsWith('/static/') || pStr.startsWith('/api/')) return pStr;
+      if (pStr.startsWith('/posters/')) {
+        return '/posters/' + pStr.slice('/posters/'.length).split('/').filter(Boolean).map(encodeURIComponent).join('/');
+      }
+      if (pStr.startsWith('/')) {
+        return `https://image.tmdb.org/t/p/w500/${encodedPath}`;
+      }
+      return `/posters/${encodedPath}`;
+    }
+
+    function getPlayerPath(item) {
+      const type = String(item?.type || '').toLowerCase();
+      const mime = String(item?.mime_type || '').toLowerCase();
+      const mediaType = String(item?.media_type || '').toLowerCase();
+      const localId = item?.local_id ?? item?.content_id ?? (!mediaType ? (item?.id ?? item?.slug) : null);
+      if (['movie', 'tv'].includes(mediaType) && localId == null) return getDetailsPath(item);
+      const id = encodeURIComponent(localId || '');
+      if (item?.is_series || type.includes('مسلسل')) return `/details/${id}`;
+      if (type.includes('كتاب') || type.includes('صورة') || mime === 'application/pdf' || mime.includes('epub') || mime.startsWith('image/')) return `/read/${id}`;
+      if (type.includes('صوت') || type.includes('بودكاست') || type.includes('موسيقى') || mime.startsWith('audio/')) return `/listen/${id}`;
+      return `/watch/${id}`;
+    }
+
+    function getDetailsPath(item) {
+      if (!item) return '/';
+      if (item.details_url) return item.details_url;
+      const mediaType = String(item.media_type || '').toLowerCase();
+      const tmdbId = item.tmdb_id ?? (['movie', 'tv'].includes(mediaType) ? item.id : null);
+      if (['movie', 'tv'].includes(mediaType) && tmdbId != null) {
+        return `/tmdb/${encodeURIComponent(mediaType)}/${encodeURIComponent(tmdbId)}`;
+      }
+      const localId = item.local_id ?? item.content_id ?? item.id ?? item.slug;
+      if (localId != null && localId !== '') return `/details/${encodeURIComponent(localId)}`;
+      return '/';
+    }
+
+    // بناء قائمة الأقسام
+	    async function buildCategoryMenu() {
+	      const container = document.getElementById('categoriesMenuContainer');
+	      const mobileContainer = document.getElementById('mobileCategoriesMenu');
+	      try {
+        const res = await fetch(CATEGORIES_API);
+        if (!res.ok) throw new Error('فشل جلب الأقسام');
+        const allCats = await res.json();
+        const mainCats = allCats.filter(cat => cat.parent_id === null || cat.parent_id == 0);
+        const subCatsByParent = {};
+        allCats.forEach(cat => {
+          if (cat.parent_id && cat.parent_id !== null && cat.parent_id !== 0) {
+            if (!subCatsByParent[cat.parent_id]) subCatsByParent[cat.parent_id] = [];
+            subCatsByParent[cat.parent_id].push(cat);
+          }
+        });
+
+        container.innerHTML = '';
+        mainCats.forEach(main_cat => {
+          const hasSub = subCatsByParent[main_cat.id] && subCatsByParent[main_cat.id].length > 0;
+          const item = document.createElement('div');
+          item.className = 'category-item';
+          item.innerHTML = `
+            <a href="/category/${Number(main_cat.id)}"><i class="fa-solid ${escapeHTML(main_cat.icon || 'fa-folder')}"></i> ${escapeHTML(main_cat.name)}</a>
+            ${hasSub ? `
+              <div class="submenu">
+                ${subCatsByParent[main_cat.id].map(sub_cat =>
+                  `<a href="/category/${Number(sub_cat.id)}"><i class="fa-solid ${escapeHTML(sub_cat.icon || 'fa-tag')}"></i> ${escapeHTML(sub_cat.name)}</a>`
+                ).join('')}
+              </div>
+            ` : ''}
+          `;
+	          container.appendChild(item);
+	          if (mobileContainer) {
+	            const mobileItem = document.createElement('div');
+	            mobileItem.className = 'mobile-category-item';
+	            const submenuId = `mobile-submenu-${Number(main_cat.id)}`;
+	            mobileItem.innerHTML = `
+	              <div class="mobile-category-row">
+	                <a class="mobile-category-link" href="/category/${Number(main_cat.id)}"><i class="fa-solid ${escapeHTML(main_cat.icon || 'fa-folder')}" aria-hidden="true"></i><span>${escapeHTML(main_cat.name)}</span></a>
+	                ${hasSub ? `<button class="mobile-nav-subtoggle" type="button" aria-label="عرض التصنيفات الفرعية لـ ${escapeHTML(main_cat.name)}" aria-expanded="false" aria-controls="${submenuId}"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>` : '<span aria-hidden="true"></span>'}
+	              </div>
+	              ${hasSub ? `<div class="mobile-submenu" id="${submenuId}" hidden>${subCatsByParent[main_cat.id].map(sub_cat => `<a class="mobile-subcategory-link" href="/category/${Number(sub_cat.id)}"><i class="fa-solid ${escapeHTML(sub_cat.icon || 'fa-tag')}" aria-hidden="true"></i><span>${escapeHTML(sub_cat.name)}</span></a>`).join('')}</div>` : ''}
+	            `;
+	            mobileContainer.appendChild(mobileItem);
+	          }
+	        });
+	        mobileContainer?.querySelectorAll('.mobile-nav-subtoggle').forEach(toggle => {
+	          toggle.addEventListener('click', () => {
+	            const expanded = toggle.getAttribute('aria-expanded') === 'true';
+	            toggle.setAttribute('aria-expanded', String(!expanded));
+	            const submenu = document.getElementById(toggle.getAttribute('aria-controls'));
+	            if (submenu) submenu.hidden = expanded;
+	          });
+	        });
+	      } catch (err) {
+	        console.error('خطأ في تحميل قائمة الأقسام:', err);
+	        container.innerHTML = '<span style="color:var(--muted); padding:0 10px;">فشل تحميل الأقسام</span>';
+	        if (mobileContainer) mobileContainer.innerHTML = '<p class="no-content">تعذر تحميل التصنيفات.</p>';
+	      }
+	    }
+
+    // Hero Slider
+    async function buildHero() {
+      const wrap = document.getElementById('heroWrap');
+      try {
+        let movies = [];
+        const localRes = await fetch(HERO_API);
+        if (localRes.ok) {
+          const localMovies = await localRes.json();
+          if (Array.isArray(localMovies) && localMovies.length) {
+            movies = localMovies;
+          }
+        }
+
+        if (!movies.length) {
+          const tmdbRes = await fetch(TMDB_HERO_API);
+          if (!tmdbRes.ok) throw new Error('Hero API error');
+          const tmdbData = await tmdbRes.json();
+          movies = Array.isArray(tmdbData) ? tmdbData : (Array.isArray(tmdbData.items) ? tmdbData.items : []);
+        }
+
+        if (!movies || movies.length === 0) {
+          wrap.innerHTML = `
+            <div class="hero-slide active" style="background-image:url('${DEFAULT_POSTER}');">
+              <div class="hero-overlay"></div>
+              <div class="hero-content">
+                <h1>مرحبًا في MarzouqiFlix</h1>
+                <div class="hero-meta"><span>MarzouqiFlix</span></div>
+                <p class="hero-desc">لم يتم العثور على أفلام لعرضها في السلايدر.</p>
+              </div>
+            </div>`;
+          return;
+        }
+
+        movies.forEach((m, idx) => {
+          const slide = document.createElement('div');
+          slide.className = 'hero-slide' + (idx === 0 ? ' active' : '');
+          const poster = getPoster(m);
+          const background = getPoster({poster: m.backdrop || m.poster});
+          slide.style.backgroundImage = `linear-gradient(180deg, rgba(0,0,0,0.08), rgba(0,0,0,0.72)), url('${background}')`;
+
+          const title = m.title || m.name || 'بدون عنوان';
+          const desc = safeText(m.overview || m.description || '', 200);
+          const isTmdbOnly = ['movie', 'tv'].includes(String(m.media_type || '').toLowerCase())
+            && m.local_id == null && m.content_id == null;
+
+          slide.innerHTML = `
+            <div class="hero-overlay"></div>
+            <div class="hero-content">
+              <h1>${escapeHTML(title)}</h1>
+              <div class="hero-meta">
+                ${m.type ? `<span>${escapeHTML(m.type)}</span>` : ''}
+                ${m.year ? `<span>• ${escapeHTML(m.year)}</span>` : ''}
+                ${(m.rating != null || m.tmdb_rating != null) ? `<span>• ${parseFloat(m.rating != null ? m.rating : m.tmdb_rating).toFixed(1)}</span>` : ''}
+              </div>
+              <p class="hero-desc">${escapeHTML(desc || 'لا يوجد وصف متاح.')}</p>
+              <div class="hero-buttons">
+                ${isTmdbOnly ? `<a class="details-btn" href="${getDetailsPath(m)}"><i class="fa fa-info-circle"></i>&nbsp; تفاصيل TMDb</a>` : `<a class="watch-btn" href="${getPlayerPath(m)}"><i class="fa ${m.is_series ? 'fa-list' : 'fa-play'}"></i>&nbsp; ${m.is_series ? 'المواسم والحلقات' : 'تشغيل الآن'}</a><a class="details-btn" href="${getDetailsPath(m)}"><i class="fa fa-info-circle"></i>&nbsp; تفاصيل</a>`}
+              </div>
+            </div>
+          `;
+          wrap.appendChild(slide);
+        });
+
+        initHeroBehavior();
+      } catch (err) {
+        console.error('خطأ في تحميل Hero:', err);
+        wrap.innerHTML = `<div style="padding:28px; text-align:center; color:var(--muted)">فشل تحميل السلايدر.</div>`;
+      }
+    }
+
+    function initHeroBehavior() {
+      const slides = Array.from(document.querySelectorAll('.hero-slide'));
+      if (!slides.length) return;
+      let current = 0;
+      let auto;
+
+      function show(i) {
+        slides.forEach((s, idx) => s.classList.toggle('active', idx === i));
+        current = i;
+      }
+      function next() { show((current + 1) % slides.length); }
+      function prev() { show((current - 1 + slides.length) % slides.length); }
+
+      document.getElementById('nextHero').onclick = next;
+      document.getElementById('prevHero').onclick = prev;
+
+      function start() {
+        stop();
+        auto = setInterval(next, 6000);
+      }
+      function stop() { if (auto) clearInterval(auto); }
+
+      const wrap = document.getElementById('heroWrap');
+      wrap.addEventListener('mouseenter', stop);
+      wrap.addEventListener('mouseleave', start);
+      start();
+    }
+
+    // بناء الأقسام مع دعم الفئات الفرعية + التفاصيل عند التحويم
+    function initLazyHomepageSections() {
+      const sections = Array.from(document.querySelectorAll('[data-lazy-section]'));
+      if (!sections.length) return;
+      const load = section => {
+        if (!section || section.dataset.lazyLoaded === 'true') return;
+        if (typeof section._loadLazySection === 'function') section._loadLazySection();
+      };
+      if (!('IntersectionObserver' in window)) {
+        sections.forEach(load);
+        return;
+      }
+      const observer = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (!entry.isIntersecting) return;
+          load(entry.target);
+          observer.unobserve(entry.target);
+        });
+      }, { rootMargin: '650px 0px' });
+      sections.forEach(section => observer.observe(section));
+      // Keep the first viewport useful without waiting for a scroll event.
+      sections.slice(0, 2).forEach(load);
+    }
+
+    function showWelcomeMessage(config) {
+      if (!config || config.welcome_message_enabled === false || !String(config.welcome_message || '').trim()) return;
+      const modal = document.getElementById('welcomeMessageModal');
+      const body = document.getElementById('welcomeMessageBody');
+      const close = document.getElementById('welcomeMessageClose');
+      if (!modal || !body || !close) return;
+      body.textContent = String(config.welcome_message).trim();
+      modal.hidden = false;
+      close.focus();
+      const dismiss = () => { modal.hidden = true; };
+      close.addEventListener('click', dismiss, { once: true });
+      modal.addEventListener('click', event => { if (event.target === modal) dismiss(); }, { once: true });
+    }
+
+    async function buildSections() {
+      const container = document.getElementById('mainContainer');
+      try {
+        // --- إضافة أقسام مخصصة للأفلام والمسلسلات والأنمي ---
+        const createSpecialSection = (title, apiEndpoint, icon, browseUrl = '/latest') => {
+            const section = document.createElement('section');
+            section.className = 'category-section';
+            section.innerHTML = `
+                <div class="category-header">
+                    <a class="section-title-link" href="${escapeHTML(browseUrl)}"><span class="section-title"><i class="fa-solid ${escapeHTML(icon)}"></i> ${escapeHTML(title)}</span><i class="fa-solid fa-arrow-up-right-from-square section-open-icon" aria-hidden="true"></i><span class="sr-only">عرض القسم كاملًا</span></a>
+                    <div class="section-controls">
+                        <button class="scroll-btn left" aria-label="سابق">❮</button>
+                        <button class="scroll-btn right" aria-label="التالي">❯</button>
+                    </div>
+                </div>
+                <div class="movies-slider" id="slider-${apiEndpoint.replace(/[^a-zA-Z0-9]/g, '')}">
+                    <div style="padding:20px; text-align:center; color:var(--muted)">
+                        جاري التحميل...
+                    </div>
+                </div>
+            `;
+            container.appendChild(section);
+            const slider = section.querySelector('.movies-slider');
+            section.dataset.lazySection = 'true';
+            section.dataset.lazyLoaded = 'false';
+            const loadSection = async () => {
+              if (section.dataset.lazyLoaded === 'true') return;
+              section.dataset.lazyLoaded = 'true';
+              try {
+                console.log(`جلب البيانات من: ${apiEndpoint}`);
+                const response = await fetch(apiEndpoint);
+
+                if (!response.ok) {
+                    throw new Error(`خطأ في API: ${response.status}`);
+                }
+
+                const movies = await response.json();
+                console.log(`تم جلب ${movies.length} عنصر من ${title}`, movies);
+
+                if (movies.length === 0) {
+                    slider.innerHTML = `
+                        <div class="no-content">
+                        <i class="fas fa-film"></i>
+                        <p>لا يوجد محتوى في هذا القسم بعد</p><a class="btn details-btn" href="/admin#libraries">إضافة محتوى</a>
+                      </div>`;
+                } else {
+                    slider.innerHTML = '';
+                    movies.forEach(mv => {
+                        const card = document.createElement('div');
+                        card.className = 'movie-card';
+                        const poster = getPoster(mv);
+                        const movieTitle = mv.title || mv.name || 'بدون عنوان';
+                        const ratingValue = mv.rating != null ? mv.rating : mv.tmdb_rating;
+                        const rating = ratingValue != null ? parseFloat(ratingValue).toFixed(1) : '—';
+                        const type = mv.type || '—';
+                        const isSeries = Boolean(mv.is_series) || String(type).includes('مسلسل');
+                        const isGroupCard = mv.group_kind === 'movie_collection' || mv.group_kind === 'actor';
+                        const groupTypeLabel = mv.group_kind === 'actor' ? 'ممثل' : (mv.group_kind === 'movie_collection' ? 'سلسلة أفلام' : '');
+                        const groupCount = Math.max(0, Number(mv.group_count) || 0);
+                        const groupCountText = mv.group_kind === 'movie_collection'
+                          ? (groupCount === 2 ? 'فيلمين' : (groupCount <= 10 ? `${groupCount} أفلام` : `${groupCount} فيلم`))
+                          : (groupCount === 1 ? 'عمل واحد' : (groupCount === 2 ? 'عملين' : (groupCount <= 10 ? `${groupCount} أعمال` : `${groupCount} عمل`)));
+                        const detailsPath = escapeHTML(getDetailsPath(mv));
+                        const sub = mv.subtitle || [mv.year, mv.country || mv.type].filter(Boolean).join(' • ');
+                        const desc = safeText(mv.overview || mv.description || '', 120);
+
+                        card.innerHTML = `
+                            <div style="color:inherit; display:block; position:relative;">
+                              <a href="${detailsPath}" aria-label="تفاصيل ${escapeHTML(movieTitle)}"><img class="movie-poster" loading="lazy" src="${escapeHTML(poster)}" alt="ملصق ${escapeHTML(movieTitle)}" onerror="this.src='${DEFAULT_POSTER}'"/></a>
+                              ${isSeries && Number(mv.episode_count) > 0 ? `<div class="episode-count-badge" aria-label="${Number(mv.episode_count)} حلقة">${Number(mv.episode_count).toLocaleString('ar')} حلقة</div>` : ''}
+                              ${isGroupCard && groupCount > 0 ? `<div class="group-count-badge">${groupCount.toLocaleString('ar')} ${escapeHTML(groupCountText)}</div>` : ''}
+                              <div class="movie-badge">
+                                ${isGroupCard ? '' : `<div class="rating-badge">${rating}</div>`}
+                                ${isGroupCard ? `<div class="type-badge">${escapeHTML(groupTypeLabel)}</div>` : (isSeries ? '' : `<div class="type-badge">${escapeHTML(type)}</div>`)}
+                              </div>
+                              <div class="movie-details-overlay">
+                                <h3 class="movie-title">${escapeHTML(movieTitle)}</h3>
+                                <p>${escapeHTML(desc || 'لا يوجد وصف متاح.')}</p>
+                                <div class="btns">
+                                  ${isGroupCard ? `<a href="${detailsPath}" class="btn watch-btn"><i class="fa fa-folder-open"></i> استعراض المجموعة</a>` : `<a href="${getPlayerPath(mv)}" class="btn watch-btn"><i class="fa ${isSeries ? 'fa-list' : 'fa-play'}"></i> ${isSeries ? 'المواسم' : 'تشغيل'}</a><a href="${detailsPath}" class="btn details-btn"><i class="fa fa-info-circle"></i> تفاصيل</a>`}
+                                </div>
+                              </div>
+                            </div>
+                              <div class="movie-info">
+                              <h3 class="movie-title">${escapeHTML(movieTitle)}</h3>
+                              <div class="movie-sub">${escapeHTML(sub)}${ratingValue != null ? ` • التقييم ${escapeHTML(Number(ratingValue).toFixed(1))}` : ''}${mv.quality ? ` • ${escapeHTML(mv.quality)}` : ''}</div>
+                            </div>
+                        `;
+                        slider.appendChild(card);
+                    });
+                }
+                const btnLeft = section.querySelector('.scroll-btn.left');
+                const btnRight = section.querySelector('.scroll-btn.right');
+                btnLeft.addEventListener('click', () => slider.scrollBy({ left: -Math.round(slider.clientWidth * 0.8), behavior: 'smooth' }));
+                btnRight.addEventListener('click', () => slider.scrollBy({ left: Math.round(slider.clientWidth * 0.8), behavior: 'smooth' }));
+                initAutoScrollForSlider(slider);
+            } catch (e) {
+                console.error(`خطأ في تحميل ${title}:`, e);
+                slider.innerHTML = `<div class="no-content">
+                  <i class="fas fa-exclamation-triangle"></i>
+                  <p>فشل تحميل المحتوى: ${escapeHTML(e.message)}</p>
+                </div>`;
+              }
+            };
+            section._loadLazySection = loadSection;
+            return section;
+        };
+
+        const sectionDefinitions = {
+          recently_added: { title: 'أُضيف حديثًا', endpoint: '/api/content?sort_by=latest&limit=18', icon: 'fa-clock-rotate-left', browse: '/latest' },
+          popular_movies: { title: 'الأفلام الرائجة', endpoint: '/api/content?type=فيلم&sort_by=most_viewed&limit=18', icon: 'fa-fire', browse: '/latest?type=%D9%81%D9%8A%D9%84%D9%85&sort_by=most_viewed' },
+          popular_series: { title: 'المسلسلات الرائجة', endpoint: '/api/series?type=مسلسل&sort_by=most_viewed&limit=18', icon: 'fa-tv', browse: '/series?sort_by=most_viewed' },
+          most_viewed: { title: 'الأكثر مشاهدة', endpoint: '/api/content?sort_by=most_viewed&limit=18', icon: 'fa-chart-line', browse: '/latest?sort_by=most_viewed' },
+          latest_anime: { title: 'أحدث الأنمي', endpoint: LATEST_ANIME_API, icon: 'fa-tv', browse: '/latest?type=%D8%A3%D9%86%D9%85%D9%8A' },
+          latest_arabic_movies: { title: 'أحدث الأفلام العربية', endpoint: '/api/content?type=فيلم&country_group=arabic&sort_by=latest&limit=18', icon: 'fa-globe', browse: '/latest?type=%D9%81%D9%8A%D9%84%D9%85&country_group=arabic' },
+          latest_indian_movies: { title: 'أحدث الأفلام الهندية', endpoint: '/api/content?type=فيلم&country_group=india&sort_by=latest&limit=18', icon: 'fa-film', browse: '/latest?type=%D9%81%D9%8A%D9%84%D9%85&country_group=india' },
+          all_movies: { title: 'كل الأفلام', endpoint: '/api/content?type=فيلم&sort_by=latest&limit=18', icon: 'fa-clapperboard', browse: '/latest?type=%D9%81%D9%8A%D9%84%D9%85' },
+          latest_asian_movies: { title: 'أحدث الأفلام الآسيوية', endpoint: '/api/content?type=فيلم&country_group=asian&sort_by=latest&limit=18', icon: 'fa-earth-asia', browse: '/latest?type=%D9%81%D9%8A%D9%84%D9%85&country_group=asian' },
+          latest_series: { title: 'أحدث المسلسلات', endpoint: '/api/series?type=مسلسل&sort_by=latest&limit=18', icon: 'fa-tv', browse: '/series' },
+          latest_movie_collections: { title: 'أحدث سلاسل الأفلام', endpoint: '/api/content?category_id=26&sort_by=latest&limit=18', icon: 'fa-layer-group', browse: '/category/26' },
+          popular_actors: { title: 'أحدث أشهر الممثلين', endpoint: '/api/content?category_id=28&sort_by=latest&limit=18', icon: 'fa-user-group', browse: '/category/28' },
+        };
+        let homepageConfig = {
+          sections: Object.entries(sectionDefinitions).map(([id, section]) => ({ id, title: section.title, enabled: true })),
+          show_categories: true,
+          welcome_message_enabled: true,
+          welcome_message: 'صلِّ على النبي وآله',
+        };
+        try {
+          const configResponse = await fetch('/api/homepage-settings');
+          if (configResponse.ok) homepageConfig = await configResponse.json();
+        } catch (error) { console.warn('تعذر تحميل إعدادات الصفحة الرئيسية؛ سيتم استخدام الإعدادات الافتراضية.', error); }
+        showWelcomeMessage(homepageConfig);
+
+        const specialSectionJobs = (Array.isArray(homepageConfig.sections) ? homepageConfig.sections : [])
+          .filter(section => section && section.enabled && sectionDefinitions[section.id])
+          .map(section => {
+            const definition = sectionDefinitions[section.id];
+            return createSpecialSection(section.title || definition.title, definition.endpoint, definition.icon, definition.browse || '/latest');
+          });
+        if (homepageConfig.show_categories === false) {
+          initLazyHomepageSections();
+          return;
+        }
+
+        const categorySections = Array.isArray(homepageConfig.category_sections)
+          ? homepageConfig.category_sections.filter(section => section && section.enabled && Number.isInteger(Number(section.id)))
+          : [];
+        const categoryJobs = categorySections.map(section => {
+          const categoryId = Number(section.id);
+          const regionalGroup = ['arabic', 'india', 'asian'].includes(section.country_group) ? section.country_group : '';
+          const regionFilter = regionalGroup ? `&country_group=${encodeURIComponent(regionalGroup)}` : '';
+          const endpoint = `/api/content?category_id=${encodeURIComponent(categoryId)}&sort_by=latest&limit=18${regionFilter}`;
+          return createSpecialSection(section.title || `تصنيف ${categoryId}`, endpoint, section.icon || 'fa-folder-open', `/category/${categoryId}`);
+        });
+        initLazyHomepageSections();
+      } catch (err) {
+        console.error('خطأ في تحميل الأقسام:', err);
+        container.innerHTML = `<div class="no-content">
+          <i class="fas fa-exclamation-triangle"></i>
+          <p>فشل تحميل الأقسام</p>
+        </div>`;
+      }
+    }
+
+    function initAutoScrollForSlider(slider) {
+      if (!slider || window.matchMedia('(max-width: 768px)').matches) return;
+      let rafId = null;
+      let running = true;
+      const speed = 0.35;
+
+      function step() {
+        if (!running) return;
+        if (slider.scrollWidth > slider.clientWidth + 10) {
+          slider.scrollLeft += speed * (Math.max(1, window.devicePixelRatio || 1));
+          if (slider.scrollLeft + slider.clientWidth >= slider.scrollWidth - 2) {
+            slider.scrollLeft = 0;
+          }
+        }
+        rafId = requestAnimationFrame(step);
+      }
+
+      rafId = requestAnimationFrame(step);
+
+      slider.addEventListener('mouseenter', () => { running = false; if (rafId) cancelAnimationFrame(rafId); });
+      slider.addEventListener('mouseleave', () => { if (!running) { running = true; rafId = requestAnimationFrame(step); } });
+
+      let resumeTimeout = null;
+      const resume = () => {
+        if (resumeTimeout) clearTimeout(resumeTimeout);
+        resumeTimeout = setTimeout(() => { running = true; rafId = requestAnimationFrame(step); }, 1200);
+      };
+      slider.addEventListener('wheel', () => { running = false; if (rafId) cancelAnimationFrame(rafId); resume(); }, { passive: true });
+      slider.addEventListener('touchstart', () => { running = false; if (rafId) cancelAnimationFrame(rafId); }, { passive: true });
+      slider.addEventListener('touchend', resume, { passive: true });
+    }
+
+    // البحث
+    (function initSearch() {
+      const sb = document.getElementById('searchBox');
+      if (!sb) return;
+      let timer = null;
+      sb.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          const q = e.target.value.trim();
+          if (q) window.location.href = `/latest?q=${encodeURIComponent(q)}`;
+        }
+      });
+      sb.addEventListener('input', (e) => {
+        clearTimeout(timer);
+        const q = e.target.value.trim().toLowerCase();
+        timer = setTimeout(() => {
+          const sections = document.querySelectorAll('.category-section');
+          if (!q) {
+            sections.forEach(s => s.style.display = '');
+            return;
+          }
+          sections.forEach(sec => {
+            const titles = Array.from(sec.querySelectorAll('.movie-info h3'));
+            const any = titles.some(h => h.textContent.toLowerCase().includes(q));
+            sec.style.display = any ? '' : 'none';
+          });
+        }, 220);
+      });
+    })();
+
+    // زر المصادقة
+    (function initAuthBtn() {
+      const btn = document.getElementById('authBtn');
+      const actions = document.querySelector('.header-actions');
+      fetch('/api/whoami').then(res => {
+        if (res.ok) {
+          btn.textContent = 'لوحة التحكم';
+          btn.onclick = () => window.location.href = '/admin';
+          const logoutBtn = document.createElement('button');
+          logoutBtn.className = 'btn-cta';
+          logoutBtn.textContent = 'تسجيل خروج';
+          logoutBtn.onclick = async () => {
+            await fetch('/logout');
+            location.reload();
+          };
+          actions.appendChild(logoutBtn);
+        } else {
+          btn.onclick = () => window.location.href = '/login';
+        }
+      }).catch(() => {
+        btn.onclick = () => window.location.href = '/login';
+      });
+	    })();
+
+	    // سلوك درج التصنيفات على الهاتف
+	    (function initMobileCategoryDrawer() {
+	      const overlay = document.getElementById('mobileNavOverlay');
+	      const panel = document.getElementById('mobileNavPanel');
+	      const openButton = document.getElementById('mobileNavOpen');
+	      const closeButton = document.getElementById('mobileNavClose');
+	      if (!overlay || !panel || !openButton || !closeButton) return;
+	      let previousScrollY = 0;
+	      let previousBodyStyles = null;
+	      const focusableSelector = 'a[href],button:not([disabled]),input:not([disabled]),[tabindex]:not([tabindex="-1"])';
+	      function openDrawer() {
+	        if (!overlay.hidden) return;
+	        previousScrollY = window.scrollY;
+	        previousBodyStyles = { position: document.body.style.position, top: document.body.style.top, width: document.body.style.width, overflow: document.body.style.overflow };
+	        document.body.classList.add('mobile-drawer-open');
+	        document.body.style.position = 'fixed';
+	        document.body.style.top = `-${previousScrollY}px`;
+	        document.body.style.width = '100%';
+	        document.body.style.overflow = 'hidden';
+	        overlay.hidden = false;
+	        overlay.setAttribute('aria-hidden', 'false');
+	        openButton.setAttribute('aria-expanded', 'true');
+	        closeButton.focus();
+	      }
+	      function closeDrawer(restoreFocus = true) {
+	        if (overlay.hidden) return;
+	        overlay.hidden = true;
+	        overlay.setAttribute('aria-hidden', 'true');
+	        openButton.setAttribute('aria-expanded', 'false');
+	        document.body.classList.remove('mobile-drawer-open');
+	        if (previousBodyStyles) {
+	          Object.assign(document.body.style, previousBodyStyles);
+	          previousBodyStyles = null;
+	        }
+	        window.scrollTo(0, previousScrollY);
+	        if (restoreFocus) openButton.focus();
+	      }
+	      openButton.addEventListener('click', openDrawer);
+	      closeButton.addEventListener('click', () => closeDrawer());
+	      overlay.addEventListener('click', event => { if (event.target === overlay) closeDrawer(); });
+	      panel.addEventListener('click', event => { if (event.target.closest('a[href]')) closeDrawer(false); });
+	      document.addEventListener('keydown', event => {
+	        if (overlay.hidden) return;
+	        if (event.key === 'Escape') {
+	          event.preventDefault();
+	          closeDrawer();
+	          return;
+	        }
+	        if (event.key !== 'Tab') return;
+	        const focusable = Array.from(panel.querySelectorAll(focusableSelector)).filter(el => el.offsetParent !== null);
+	        if (!focusable.length) { event.preventDefault(); closeButton.focus(); return; }
+	        const first = focusable[0];
+	        const last = focusable[focusable.length - 1];
+	        if (event.shiftKey && (document.activeElement === first || !panel.contains(document.activeElement))) {
+	          event.preventDefault(); last.focus();
+	        } else if (!event.shiftKey && (document.activeElement === last || !panel.contains(document.activeElement))) {
+	          event.preventDefault(); first.focus();
+	        }
+	      });
+	    })();
+
+	    // التهيئة الكاملة
+	    (async function init() {
+	      const loading = document.getElementById('loadingScreenSmall');
+	      const hideSplash = () => { if (loading) loading.classList.add('is-hidden'); };
+	      const fallbackTimer = window.setTimeout(hideSplash, 1200);
+	      try {
+	        const startupJobs = [buildCategoryMenu(), buildHero(), buildSections()];
+	        await Promise.allSettled(startupJobs);
+	      } catch (error) {
+	        console.error('تعذر إكمال تهيئة الصفحة الرئيسية:', error);
+	      } finally {
+        window.clearTimeout(fallbackTimer);
+        hideSplash();
+      }
+    })();
+  </script>
+  <footer style="text-align:center;padding:24px 12px;color:#9aa3af;font-size:13px"><a href="/about" style="color:inherit;text-decoration:none">مصادر البيانات وإسناد TMDb</a></footer>
+  {% include "_creator_footer.html" %}
+</body>
+</html>

@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover" />
+  <title>MarzouqiFlix | {{ category_name }}</title>
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/fonts.css') }}">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+  <style>
+    :root {
+      --bg: #040404;
+      --panel: #0b0b0b;
+      --muted: #a8a8a8;
+      --text: #f5f5f5;
+      --accent1: #ff9f1c;
+      --accent2: #ffd166;
+      --card: #0f0f10;
+      --anime: #ff6b6b;
+      --action: #ff4d4d;
+      --drama: #4d79ff;
+      --comedy: #4dff88;
+      --thriller: #cc66ff;
+      --romance: #ff66b2;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: linear-gradient(180deg, #030303 0%, #070707 100%);
+      color: var(--text);
+      font-family: 'Tajawal', sans-serif;
+      line-height: 1.6;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .logo-container {
+      text-align: center;
+      margin: 6px 0 16px;
+    }
+
+    .logo-icon {
+      color: var(--accent1);
+      font-size: 25px;
+      margin-bottom: 2px;
+    }
+
+    .logo-text {
+      font-size: 22px;
+      font-weight: bold;
+    }
+    .logo-text span {
+      color: var(--accent1);
+    }
+
+    .category-header {
+      max-width: 1200px;
+      margin: 0 auto 18px;
+      text-align: center;
+    }
+
+    .category-title {
+      font-size: 27px;
+      margin-bottom: 4px;
+      color: var(--accent1);
+    }
+
+    .category-description {
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .navigation {
+      background: var(--panel);
+      padding: 10px 14px;
+      border-radius: 12px;
+      margin: 10px auto 14px;
+      max-width: 1200px;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .nav-links a {
+      text-decoration: none;
+      color: var(--accent1);
+      padding: 6px 11px;
+      border-radius: 25px;
+      font-size: 13px;
+      transition: all 0.3s ease;
+      border: 2px solid transparent;
+    }
+
+    .nav-links a:hover {
+      background: var(--accent1);
+      color: #111;
+      transform: translateY(-2px);
+    }
+
+    /* التصنيفات الفرعية */
+    .subcategories {
+      background: var(--panel);
+      padding: 12px 14px;
+      border-radius: 12px;
+      margin: 10px auto 16px;
+      max-width: 1200px;
+    }
+
+    .subcategories h3 {
+      color: var(--accent1);
+      font-size: 16px;
+      margin-bottom: 8px;
+    }
+
+    .subcategories-scroll {
+      display: flex;
+      gap: 12px;
+      overflow-x: auto;
+      padding: 5px 0;
+      scrollbar-width: thin;
+      scrollbar-color: var(--accent1) var(--panel);
+    }
+
+    .subcategories-scroll::-webkit-scrollbar {
+      height: 6px;
+    }
+
+    .subcategories-scroll::-webkit-scrollbar-track {
+      background: var(--panel);
+      border-radius: 3px;
+    }
+
+    .subcategories-scroll::-webkit-scrollbar-thumb {
+      background: var(--accent1);
+      border-radius: 3px;
+    }
+
+    .subcategory-card {
+      background: linear-gradient(135deg, var(--accent1), var(--accent2));
+      color: #111;
+      padding: 7px 12px;
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: bold;
+      transition: all 0.3s ease;
+      flex-shrink: 0;
+      min-width: 110px;
+      text-align: center;
+      font-size: 12px;
+      white-space: nowrap;
+      border: 2px solid transparent;
+    }
+
+    .subcategory-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(255, 159, 28, 0.4);
+      border-color: var(--accent1);
+    }
+
+    .subcategory-card.active {
+      background: linear-gradient(135deg, var(--anime), #ff8e8e);
+      box-shadow: 0 0 12px rgba(255, 107, 107, 0.5);
+      border-color: var(--anime);
+    }
+
+    /* بطاقات موحدة: العنوان على البوستر والتفاصيل داخل طبقة التحويم */
+    .content-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 18px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    .category-view-switch { max-width: 1200px; margin: 0 auto 18px; display: flex; justify-content: flex-start; gap: 8px; }
+    .category-view-button { display: inline-flex; align-items: center; gap: 8px; border: 1px solid #383838; border-radius: 9px; padding: 9px 14px; color: var(--text); background: var(--panel); font: inherit; cursor: pointer; }
+    .category-view-button[aria-pressed="true"] { color: #111; border-color: var(--accent1); background: linear-gradient(135deg, var(--accent1), var(--accent2)); font-weight: 800; }
+    .folder-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; max-width: 1200px; margin: 0 auto 24px; }
+    .folder-card { position: relative; isolation: isolate; min-height: 215px; aspect-ratio: 2 / 3; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 0; padding: 0; overflow: hidden; border: 1px solid #292929; border-radius: 13px; color: var(--text); background: linear-gradient(145deg, #151515, #0b0b0b); text-decoration: none; text-align: center; transition: transform .2s ease, border-color .2s ease, background .2s ease; }
+    .folder-card:hover, .folder-card:focus-visible { transform: translateY(-3px); border-color: var(--accent1); background: #19150f; outline: none; }
+    .folder-card .folder-poster { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .folder-card::after { content: ''; position: absolute; z-index: 1; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.12) 15%, rgba(0,0,0,.9) 100%); pointer-events: none; }
+    .folder-card-info { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; width: 100%; min-height: 100%; padding: 16px 10px 13px; }
+    .folder-card-info i { display: none; }
+    .folder-card-info .folder-name { font-weight: 800; line-height: 1.4; overflow-wrap: anywhere; text-shadow: 0 2px 5px #000; }
+    .folder-card-info small { color: #eee; font-size: 11px; text-shadow: 0 1px 4px #000; }
+    .disk-folder-browser { max-width: 1200px; margin: 0 auto 24px; padding: 18px; border: 1px solid #252525; border-radius: 14px; background: var(--panel); }
+    .disk-folder-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .disk-folder-path { color: var(--muted); overflow-wrap: anywhere; }
+    .disk-folder-status { color: var(--muted); padding: 10px 0; }
+    .folder-card { font-family: inherit; cursor: pointer; }
+    .content-card {
+      min-width: 0;
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--card);
+      border: 1px solid #1a1a1a;
+      box-shadow: 0 8px 25px rgba(0,0,0,.35);
+      transition: transform .25s ease, box-shadow .25s ease;
+    }
+    .content-card:hover, .content-card:focus-within {
+      transform: translateY(-5px);
+      box-shadow: 0 14px 32px rgba(0,0,0,.55);
+    }
+    .card-cover {
+      position: relative;
+      aspect-ratio: 2 / 3;
+      overflow: hidden;
+      background: #151515;
+    }
+    .poster-link, .card-image {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .card-image { object-fit: cover; transition: transform .35s ease; }
+    .content-card:hover .card-image, .content-card:focus-within .card-image { transform: scale(1.05); }
+    .genre-badge {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 4;
+      background: rgba(0,0,0,.72);
+      color: white;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: bold;
+      backdrop-filter: blur(3px);
+    }
+    .genre-badge.genre-action { background-color: var(--action); }
+    .genre-badge.genre-drama { background-color: var(--drama); }
+    .genre-badge.genre-romance { background-color: var(--romance); }
+    .genre-badge.genre-comedy { background-color: var(--comedy); }
+    .genre-badge.genre-thriller, .genre-badge.genre-horror { background-color: var(--thriller); }
+    .genre-badge.genre-anime { background-color: var(--anime); }
+    .cover-title {
+      position: absolute;
+      z-index: 1;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      padding: 42px 12px 13px;
+      color: #fff;
+      font-size: 16px;
+      font-weight: 800;
+      line-height: 1.45;
+      text-shadow: 0 2px 8px #000;
+      background: linear-gradient(transparent, rgba(0,0,0,.9));
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      transition: opacity .2s ease;
+      pointer-events: none;
+    }
+    .card-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      gap: 9px;
+      padding: 48px 12px 13px;
+      color: #fff;
+      opacity: 0;
+      pointer-events: none;
+      background: linear-gradient(180deg, rgba(0,0,0,.12) 5%, rgba(0,0,0,.94) 100%);
+      transition: opacity .25s ease;
+    }
+    .content-card:hover .card-overlay, .content-card:focus-within .card-overlay { opacity: 1; pointer-events: auto; }
+    .content-card:hover .cover-title, .content-card:focus-within .cover-title { opacity: 0; }
+    .overlay-title { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 800; }
+    .overlay-description {
+      margin: 0;
+      color: #e6e6e6;
+      font-size: 12px;
+      line-height: 1.5;
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .card-meta { display: flex; justify-content: space-between; gap: 8px; color: #ddd; font-size: 12px; }
+    .card-actions { display: flex; gap: 7px; }
+    .btn {
+      flex: 1;
+      text-align: center;
+      padding: 8px 9px;
+      border: 1px solid rgba(255,255,255,.2);
+      border-radius: 8px;
+      color: #fff;
+      background: rgba(255,255,255,.08);
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 700;
+      transition: transform .2s ease, background .2s ease;
+    }
+    .btn:hover { transform: translateY(-2px); background: rgba(255,255,255,.16); }
+    .btn-primary { background: linear-gradient(90deg, var(--accent1), var(--accent2)); color: #111; border-color: transparent; }
+    .btn-primary:hover { box-shadow: 0 0 12px rgba(255,159,28,.45); }
+    @media (hover: none) {
+      .card-overlay { opacity: 1; pointer-events: auto; }
+      .cover-title { opacity: 0; }
+      .overlay-description { display: none; }
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      background: var(--panel);
+      border-radius: 16px;
+      margin: 40px auto;
+      max-width: 600px;
+    }
+
+    .empty-state h3 {
+      color: var(--accent1);
+      margin-bottom: 10px;
+      font-size: 24px;
+    }
+
+    .empty-state p {
+      color: var(--muted);
+      font-size: 16px;
+    }
+
+    .pagination {
+      max-width: 1200px;
+      margin: 28px auto 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .pagination-links { display: flex; align-items: center; justify-content: center; gap: 7px; flex-wrap: wrap; }
+    .pagination a, .pagination-current, .pagination-ellipsis {
+      min-width: 38px;
+      min-height: 38px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 7px 11px;
+      border: 1px solid #353535;
+      border-radius: 9px;
+      color: var(--text);
+      background: var(--panel);
+      text-decoration: none;
+    }
+    .pagination a:hover, .pagination-current { color: #111; background: linear-gradient(135deg, var(--accent1), var(--accent2)); border-color: var(--accent1); }
+    .pagination-ellipsis { min-width: auto; border-color: transparent; background: transparent; padding-inline: 2px; }
+
+    footer {
+      margin-top: auto;
+      text-align: center;
+      padding: 40px 20px 20px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    @media (max-width: 768px) {
+      .content-grid {
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        gap: 16px;
+      }
+
+      .card-image {
+        height: 260px;
+      }
+
+      .category-title {
+        font-size: 28px;
+      }
+
+      .nav-links {
+        flex-direction: column;
+        align-items: center;
+      }
+
+      .card-actions {
+        flex-direction: column;
+      }
+
+      .subcategory-card {
+        min-width: 90px;
+        padding: 8px 12px;
+        font-size: 12px;
+      }
+    }
+  </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile-brand.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app-themes.css') }}?v=20261101-themes1">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive-polish.css') }}?v=20261104-pwa4">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}?v=20261104-pwa4">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="MarzouqiFlix">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/app-icon-192.png') }}?v=20261104-pwa4">
+  <meta name="theme-color" content="#ff9f1c">
+</head>
+<body class="category-page">
+
+  <div class="logo-container">
+    <a href="/" style="text-decoration: none; color: inherit;">
+      <div class="logo-icon"><i class="fas fa-play-circle"></i></div>
+      <div class="logo-text">Marzouqi<span>Flix</span></div>
+    </a>
+  </div>
+
+  <div class="category-header">
+    <h1 class="category-title"><i class="fa-solid {{ category_icon }}" aria-hidden="true"></i> {{ category_name }}</h1>
+    <p class="category-description">استكشف كل المحتوى في هذا التصنيف</p>
+  </div>
+
+  <div class="navigation">
+    <div class="nav-links">
+      <a href="/">الرئيسية</a>
+      {% for cat in main_categories %}
+        <a href="/category/{{ cat.id }}"><i class="fa-solid {{ cat.icon or 'fa-folder' }}" aria-hidden="true"></i> {{ cat.name }}</a>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% set subcategory_parent_id = parent_category_id or category_id %}
+  {% set subcategory_parent_name = parent_category_name if parent_category_id else category_name %}
+  {% set category_subcategories = sub_categories_by_parent.get(subcategory_parent_id, []) %}
+  {% if category_subcategories %}
+  <nav class="subcategories" aria-label="التصنيفات الفرعية">
+    <h3><i class="fa-solid fa-layer-group" aria-hidden="true"></i> تصنيفات {{ subcategory_parent_name }}</h3>
+    <div class="subcategories-scroll">
+      <a class="subcategory-card{% if category_id == subcategory_parent_id %} active{% endif %}"
+         href="{{ url_for('category_page', category_id=subcategory_parent_id) }}"
+         {% if category_id == subcategory_parent_id %}aria-current="page"{% endif %}>
+        الكل — {{ subcategory_parent_name }}
+      </a>
+      {% for subcategory in category_subcategories %}
+      <a class="subcategory-card{% if category_id == subcategory.id %} active{% endif %}"
+         href="{{ url_for('category_page', category_id=subcategory.id) }}"
+         {% if category_id == subcategory.id %}aria-current="page"{% endif %}>
+        <i class="fa-solid {{ subcategory.icon or 'fa-folder' }}" aria-hidden="true"></i>
+        {{ subcategory.name }}
+      </a>
+      {% endfor %}
+    </div>
+  </nav>
+  {% endif %}
+
+  <div class="category-view-switch" role="group" aria-label="طريقة عرض التصنيف">
+    <button type="button" class="category-view-button" data-category-view="cards" aria-pressed="true"><i class="fa-solid fa-grip"></i> عرض البطاقات</button>
+    <button type="button" class="category-view-button" data-category-view="folders" aria-pressed="false"><i class="fa-solid fa-folder-open"></i> عرض المجلدات</button>
+  </div>
+  <section class="disk-folder-browser" id="folderView" aria-label="مجلدات المكتبة على القرص" hidden>
+    <div class="disk-folder-toolbar">
+      <button type="button" class="category-view-button" id="diskFolderUp" hidden><i class="fa-solid fa-arrow-up"></i> المجلد السابق</button>
+      <strong class="disk-folder-path" id="diskFolderPath">مجلدات المكتبة</strong>
+    </div>
+    <p class="disk-folder-status" id="diskFolderStatus" role="status">جارٍ قراءة مجلدات المكتبة…</p>
+    <div class="folder-grid" id="diskFolderGrid"></div>
+    <div class="content-grid" id="diskContentGrid"></div>
+  </section>
+
+  <section id="cardsView" class="category-cards-view" aria-label="بطاقات المحتوى">
+  {% if initial_content %}
+    <div class="content-grid">
+      {% for item in initial_content %}
+        <article class="content-card">
+          <div class="card-cover">
+            <a class="poster-link" href="{% if item.is_folder %}/category/{{ category_id }}?view=folders&amp;library_id={{ item.library_id }}&amp;path={{ (item.collection_path or '')|urlencode }}&amp;open_album=1{% else %}/details/{{ item.id }}{% endif %}" aria-label="{% if item.is_folder %}فتح الألبوم {{ item.title|e }}{% else %}تفاصيل {{ item.title|e }}{% endif %}">
+              <img
+                src="{% if item.poster and item.poster.startswith('/posters/') %}{{ item.poster }}{% elif item.poster %}/posters/{{ item.poster }}{% else %}/static/img/logo.png{% endif %}"
+                alt="{{ item.title|e }}"
+                class="card-image"
+                loading="lazy"
+                onerror="this.onerror=null;this.src='/static/img/logo.png'"
+              >
+            </a>
+            <div class="genre-badge genre-{{ item.genre_class or 'default' }}">
+              {% if item.is_series %}مسلسل{% elif item.is_folder %}ألبوم صوتي{% elif item.genre_class == 'anime' %}أنمي{% elif item.genre_class == 'action' %}أكشن{% elif item.genre_class == 'drama' %}دراما{% elif item.genre_class == 'romance' %}رومانسي{% elif item.genre_class == 'comedy' %}كوميدي{% elif item.genre_class == 'thriller' %}تشويق{% else %}فيلم{% endif %}
+            </div>
+            <div class="cover-title">{{ item.title }}</div>
+            <div class="card-overlay">
+              <h3 class="overlay-title">{{ item.title }}</h3>
+              <p class="overlay-description">{{ item.description or 'لا يوجد وصف متاح.' }}</p>
+              <div class="card-meta">
+                <span>{{ item.year if item.year else '؟؟' }}{% if item.is_series %} • {{ item.grouped_count }} حلقة{% elif item.is_folder %} • {{ item.grouped_count }} ملف{% endif %}</span>
+                <span><i class="fas fa-eye"></i> {{ item.views or 0 }}</span>
+              </div>
+              <div class="card-actions">
+                {% if item.is_folder %}
+                  <a href="/category/{{ category_id }}?view=folders&amp;library_id={{ item.library_id }}&amp;path={{ (item.collection_path or '')|urlencode }}&amp;open_album=1" class="btn btn-primary"><i class="fas fa-compact-disc"></i> فتح الألبوم</a>
+                {% elif item.is_series %}
+                  <a href="/details/{{ item.id }}" class="btn btn-primary"><i class="fas fa-list"></i> المواسم</a>
+                {% elif item.video %}
+                  <a href="/watch/{{ item.id }}" class="btn btn-primary"><i class="fas fa-play"></i> مشاهدة</a>
+                  <a href="/details/{{ item.id }}" class="btn">التفاصيل</a>
+                {% else %}
+                  <a href="/details/{{ item.id }}" class="btn btn-primary"><i class="fas fa-info-circle"></i> التفاصيل</a>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state" role="status">
+      <h3>لا يوجد محتوى مضاف لهذا التصنيف حالياً</h3>
+      <p>قد يكون هذا التصنيف الفرعي فارغاً؛ يمكنك تصفح محتوى القسم الرئيسي بدلاً من البقاء في صفحة فارغة.</p>
+      {% if parent_category_id %}
+        <a href="{{ url_for('category_page', category_id=parent_category_id) }}" class="btn btn-primary" style="margin-top: 14px; display: inline-block;">
+          <i class="fas fa-layer-group" aria-hidden="true"></i> عرض {{ parent_category_name }}
+        </a>
+      {% else %}
+        <a href="/" class="btn btn-primary" style="margin-top: 14px; display: inline-block;">
+          <i class="fas fa-house" aria-hidden="true"></i> العودة للرئيسية
+        </a>
+      {% endif %}
+    </div>
+  {% endif %}
+  </section>
+
+  {% if total_pages > 1 %}
+  <nav class="pagination" aria-label="التنقل بين صفحات التصنيف">
+    <span>الصفحة {{ page }} من {{ total_pages }} · {{ total_content }} عنصر</span>
+    <div class="pagination-links">
+      {% if page > 1 %}
+        <a href="{{ url_for('category_page', category_id=category_id, page=page - 1) }}" rel="prev" aria-label="الصفحة السابقة">السابق</a>
+      {% endif %}
+      {% if page_numbers[0] > 1 %}
+        <a href="{{ url_for('category_page', category_id=category_id, page=1) }}">1</a><span class="pagination-ellipsis" aria-hidden="true">…</span>
+      {% endif %}
+      {% for page_number in page_numbers %}
+        {% if page_number == page %}
+          <span class="pagination-current" aria-current="page">{{ page_number }}</span>
+        {% else %}
+          <a href="{{ url_for('category_page', category_id=category_id, page=page_number) }}" aria-label="الصفحة {{ page_number }}">{{ page_number }}</a>
+        {% endif %}
+      {% endfor %}
+      {% if page_numbers[-1] < total_pages %}
+        <span class="pagination-ellipsis" aria-hidden="true">…</span><a href="{{ url_for('category_page', category_id=category_id, page=total_pages) }}">{{ total_pages }}</a>
+      {% endif %}
+      {% if page < total_pages %}
+        <a href="{{ url_for('category_page', category_id=category_id, page=page + 1) }}" rel="next" aria-label="الصفحة التالية">التالي</a>
+      {% endif %}
+    </div>
+  </nav>
+  {% endif %}
+
+  <footer>
+    <p>&copy; {{ now.year }} MarzouqiFlix. جميع الحقوق محفوظة.</p>
+  </footer>
+
+  <script>
+    const viewButtons = [...document.querySelectorAll('[data-category-view]')];
+    const folderView = document.getElementById('folderView');
+    const cardsView = document.getElementById('cardsView');
+    const pagination = document.querySelector('.pagination');
+    const folderGrid = document.getElementById('diskFolderGrid');
+    const diskContentGrid = document.getElementById('diskContentGrid');
+    const diskFolderStatus = document.getElementById('diskFolderStatus');
+    const diskFolderPath = document.getElementById('diskFolderPath');
+    const diskFolderUp = document.getElementById('diskFolderUp');
+    const categoryId = {{ category_id|tojson }};
+    const initialFolderParams = new URLSearchParams(location.search);
+    const initialLibraryId = Number(initialFolderParams.get('library_id'));
+    let diskFolderState = {
+      libraryId: Number.isInteger(initialLibraryId) && initialLibraryId > 0 ? initialLibraryId : null,
+      path: initialFolderParams.get('path') || '',
+      openAlbum: initialFolderParams.get('open_album') === '1',
+    };
+    const makeElement = (tag, className, text) => {
+      const element = document.createElement(tag);
+      if (className) element.className = className;
+      if (text !== undefined) element.textContent = text;
+      return element;
+    };
+    const posterUrl = value => {
+      const raw = String(value || '').trim();
+      if (!raw) return '/static/img/logo.png';
+      if (/^https?:\/\//i.test(raw) || raw.startsWith('/posters/') || raw.startsWith('/static/')) return raw;
+      return `/posters/${raw.split(/[\\/]/).filter(Boolean).map(encodeURIComponent).join('/')}`;
+    };
+    function renderDiskItem(item) {
+      const id = Number(item.id) || 0;
+      const detailsUrl = `/details/${id}`;
+      const albumUrl = `/category/${categoryId}?view=folders&library_id=${Number(item.library_id)}&path=${encodeURIComponent(item.collection_path || '')}&open_album=1`;
+      const mediaUrl = item.is_folder ? albumUrl : item.is_series ? detailsUrl : item.audio ? `/listen/${id}` : item.video ? `/watch/${id}` : detailsUrl;
+      const actionText = item.is_folder ? 'فتح الألبوم' : item.is_series ? 'المواسم والحلقات' : item.audio ? 'استماع' : item.video ? 'مشاهدة' : 'التفاصيل';
+      const title = item.title || item.series_title || 'بدون عنوان';
+      const article = makeElement('article', 'content-card');
+      const cover = makeElement('div', 'card-cover');
+      const link = makeElement('a', 'poster-link');
+      link.href = mediaUrl;
+      link.setAttribute('aria-label', `فتح ${title}`);
+      const image = makeElement('img', 'card-image');
+      image.src = posterUrl(item.poster);
+      image.alt = title;
+      image.loading = 'lazy';
+      image.onerror = () => { image.onerror = null; image.src = '/static/img/logo.png'; };
+      link.appendChild(image);
+      const badge = makeElement('div', 'genre-badge', item.is_folder ? 'ألبوم صوتي' : item.is_series ? 'مسلسل' : item.audio ? 'صوت' : item.type || 'ملف');
+      const coverTitle = makeElement('div', 'cover-title', title);
+      const overlay = makeElement('div', 'card-overlay');
+      overlay.appendChild(makeElement('h3', 'overlay-title', title));
+      overlay.appendChild(makeElement('p', 'overlay-description', item.description || 'لا يوجد وصف متاح.'));
+      const meta = makeElement('div', 'card-meta');
+      meta.textContent = item.is_series ? `${Number(item.episode_count || 0).toLocaleString('ar')} حلقة` : item.is_folder ? `${Number(item.grouped_count || 0).toLocaleString('ar')} ملف صوتي` : item.year || '';
+      overlay.appendChild(meta);
+      const actions = makeElement('div', 'card-actions');
+      const play = makeElement('a', 'btn btn-primary', actionText);
+      play.href = mediaUrl;
+      actions.appendChild(play);
+      if (!item.is_series && !item.is_folder) {
+        const details = makeElement('a', 'btn', 'التفاصيل');
+        details.href = detailsUrl;
+        actions.appendChild(details);
+      }
+      overlay.appendChild(actions);
+      cover.append(link, badge, coverTitle, overlay);
+      article.appendChild(cover);
+      return article;
+    }
+    async function loadDiskFolders() {
+      folderGrid.replaceChildren();
+      diskContentGrid.replaceChildren();
+      diskFolderStatus.textContent = 'جارٍ قراءة المجلدات الفعلية في مسار المكتبة…';
+      const params = new URLSearchParams();
+      if (diskFolderState.libraryId !== null) params.set('library_id', String(diskFolderState.libraryId));
+      if (diskFolderState.path) params.set('path', diskFolderState.path);
+      if (diskFolderState.openAlbum) params.set('open_album', '1');
+      try {
+        const response = await fetch(`/api/category/${categoryId}/disk-folders?${params}`, { cache: 'no-store', credentials: 'same-origin' });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'تعذر فتح مجلدات المكتبة.');
+        diskFolderPath.textContent = [data.library_name, data.path].filter(Boolean).join(' / ') || 'مجلدات المكتبات على القرص';
+        diskFolderUp.hidden = diskFolderState.libraryId === null;
+        data.folders.forEach(folder => {
+          const button = makeElement('button', 'folder-card');
+          button.type = 'button';
+          button.setAttribute('aria-label', `فتح المجلد ${folder.name}`);
+          const image = makeElement('img', 'folder-poster');
+          image.src = posterUrl(folder.poster);
+          image.alt = '';
+          image.loading = 'lazy';
+          image.decoding = 'async';
+          image.onerror = () => { image.onerror = null; image.src = '/static/img/logo.png'; };
+          const info = makeElement('span', 'folder-card-info');
+          const icon = makeElement('i', 'fa-solid fa-folder', '');
+          icon.setAttribute('aria-hidden', 'true');
+          info.append(icon, makeElement('span', 'folder-name', folder.name));
+          info.appendChild(makeElement('small', '', diskFolderState.libraryId === null ? folder.library_name : 'مجلد'));
+          button.append(image, info);
+          button.addEventListener('click', () => {
+            diskFolderState = { ...diskFolderState, libraryId: Number(folder.library_id), path: folder.path };
+            loadDiskFolders();
+          });
+          folderGrid.appendChild(button);
+        });
+        data.items.forEach(item => diskContentGrid.appendChild(renderDiskItem(item)));
+        const count = data.folders.length + data.items.length;
+        diskFolderStatus.textContent = count ? `المجلدات والملفات في هذا المسار: ${count.toLocaleString('ar')}` : 'هذا المجلد فارغ أو لم تُفهرس ملفاته بعد.';
+      } catch (error) {
+        diskFolderStatus.textContent = error.message || 'تعذر قراءة المجلدات. تحقق من أن المكتبة متاحة على القرص.';
+      }
+    }
+    diskFolderUp.addEventListener('click', () => {
+      if (diskFolderState.path) {
+        diskFolderState.path = diskFolderState.path.split('/').slice(0, -1).join('/');
+      } else {
+        diskFolderState.libraryId = null;
+        diskFolderState.openAlbum = false;
+      }
+      loadDiskFolders();
+    });
+    if (viewButtons.length && folderView && cardsView) {
+      const storageKey = 'marzouqiflix-category-view';
+      const setCategoryView = view => {
+        const showFolders = view === 'folders';
+        folderView.hidden = !showFolders;
+        cardsView.hidden = showFolders;
+        if (pagination) pagination.hidden = showFolders;
+        viewButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.categoryView === view)));
+        try { localStorage.setItem(storageKey, view); } catch (_) {}
+        if (showFolders) loadDiskFolders();
+      };
+      let savedView = initialFolderParams.get('view') || 'cards';
+      try { savedView = localStorage.getItem(storageKey) || 'cards'; } catch (_) {}
+      if (initialFolderParams.get('view') === 'folders') savedView = 'folders';
+      setCategoryView(savedView === 'folders' ? 'folders' : 'cards');
+      viewButtons.forEach(button => button.addEventListener('click', () => setCategoryView(button.dataset.categoryView)));
+    }
+    document.querySelectorAll('.card-image').forEach(img => {
+      img.addEventListener('error', () => {
+        img.onerror = null;
+        img.src = '/static/img/logo.png';
+      });
+    });
+  </script>
+  {% include "_creator_footer.html" %}
+</body>
+</html>

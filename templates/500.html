@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover">
+    <title>خطأ في الخادم</title>
+    <style>
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #0f172a;
+            color: #e2e8f0;
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+        }
+        .box {
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid rgba(148, 163, 184, 0.3);
+            border-radius: 16px;
+            padding: 32px 40px;
+            text-align: center;
+            max-width: 520px;
+        }
+        h1 {
+            margin: 0 0 12px;
+            font-size: 2.2rem;
+        }
+        p {
+            margin: 0;
+            color: #cbd5e1;
+            line-height: 1.6;
+        }
+        a {
+            color: #7dd3fc;
+        }
+    </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile-brand.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app-themes.css') }}?v=20261101-themes1">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive-polish.css') }}?v=20261104-pwa4">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}?v=20261104-pwa4">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="MarzouqiFlix">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/app-icon-192.png') }}?v=20261104-pwa4">
+  <meta name="theme-color" content="#ff9f1c">
+</head>
+<body>
+    <div class="box">
+        <h1>500</h1>
+        <p>حدث خطأ داخلي في الخادم.</p>
+        <p>يرجى إعادة تحميل الصفحة أو العودة إلى <a href="/">الصفحة الرئيسية</a>.</p>
+    </div>
+  {% include "_creator_footer.html" %}
+</body>
+</html>

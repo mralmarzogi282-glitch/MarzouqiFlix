@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#ff9f1c">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="MarzouqiFlix">
+  <title>السلاسل والممثلون — MarzouqiFlix</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/fonts.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile-brand.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app-themes.css') }}?v=20261101-themes1">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive-polish.css') }}?v=20261104-pwa4">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}?v=20261104-pwa4">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/app-icon-192.png') }}?v=20261104-pwa4">
+  <style>
+    :root{color-scheme:dark;--bg:#080808;--panel:#15191f;--line:#ffffff20;--text:#f6f7f9;--muted:#a7b0bb;--accent:#ff9f1c}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 80% 0,#24201a 0,#080808 48%);color:var(--text);font-family:'Tajawal',system-ui,sans-serif}
+    .page-wrap{width:min(1200px,calc(100% - 28px));margin:auto;padding:24px 0 42px}.back{color:var(--accent);text-decoration:none;font-weight:800}.page-title{margin:18px 0 24px}.page-title h1{font-size:clamp(26px,4vw,38px);margin:0 0 6px}.page-title p{color:var(--muted);margin:0}
+    .group-section{margin:26px 0}.section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px}.section-head h2{font-size:22px;margin:0}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:14px}.card{min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:13px;background:var(--panel)}.card a{display:block;color:inherit;text-decoration:none}.poster{display:block;width:100%;height:210px;object-fit:cover;background:#20242a}.card-body{padding:10px}.card-title{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.card-sub{margin-top:5px;color:var(--muted);font-size:13px}.state{padding:20px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);text-align:center;grid-column:1/-1}
+    @media(max-width:600px){.page-wrap{width:calc(100% - 22px);padding-top:16px}.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.poster{height:auto;aspect-ratio:2/3}.card-body{padding:7px}.card-title{font-size:13px}.card-sub{font-size:11px}}
+  </style>
+</head>
+<body>
+  <main class="page-wrap">
+    <a class="back" href="/">← العودة إلى الرئيسية</a>
+    <header class="page-title"><h1>السلاسل والممثلون</h1><p>استكشف سلاسل الأفلام وأعمال الممثلين المتاحة في مكتبتك.</p></header>
+    <section class="group-section" aria-labelledby="collectionsTitle"><div class="section-head"><h2 id="collectionsTitle">سلاسل الأفلام</h2></div><div id="collectionsGrid" class="grid"><div class="state">جارٍ تحميل السلاسل…</div></div></section>
+    <section class="group-section" aria-labelledby="actorsTitle"><div class="section-head"><h2 id="actorsTitle">الممثلون</h2></div><div id="actorsGrid" class="grid"><div class="state">جارٍ تحميل الممثلين…</div></div></section>
+  </main>
+  <script>
+    const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+    const poster = value => { const raw=String(value||'').trim(); if(!raw)return '/static/img/logo.png'; if(/^https?:\/\//i.test(raw)||raw.startsWith('/static/')||raw.startsWith('/api/')||raw.startsWith('/posters/'))return raw; return '/posters/'+raw.split('/').filter(Boolean).map(encodeURIComponent).join('/'); };
+    async function loadCards(url, targetId, emptyText) {
+      const box=document.getElementById(targetId);
+      try { const response=await fetch(url,{cache:'no-store'}); const data=await response.json(); if(!response.ok)throw new Error(data.error||'تعذر تحميل البيانات.');
+        const items=Array.isArray(data)?data:[];
+        if(!items.length){box.innerHTML=`<div class="state">${esc(emptyText)}</div>`;return;}
+        box.innerHTML=items.map(item=>{const title=item.title||item.name||'بدون عنوان';const href=item.details_url||item.url||'#';const subtitle=item.subtitle||`${Number(item.group_count||0).toLocaleString('ar')} ${item.group_unit||''}`;return `<article class="card"><a href="${esc(href)}"><img class="poster" loading="lazy" src="${esc(poster(item.poster||item.photo))}" alt="${esc(title)}" onerror="this.src='/static/img/logo.png'"><div class="card-body"><div class="card-title">${esc(title)}</div><div class="card-sub">${esc(subtitle)}</div></div></a></article>`;}).join('');
+      } catch(error) { box.innerHTML=`<div class="state">${esc(error.message||'تعذر تحميل البيانات.')}</div>`; }
+    }
+    Promise.all([loadCards('/api/movie-collections?limit=40','collectionsGrid','لا توجد سلاسل أفلام متاحة حالياً.'),loadCards('/api/tmdb/popular-actors?limit=40','actorsGrid','لا توجد بيانات ممثلين متاحة حالياً.')]);
+  </script>
+  {% include "_creator_footer.html" %}
+</body>
+</html>

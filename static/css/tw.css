@@ -1,0 +1,9 @@
+/* Tailwind entry file */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Custom utilities (optional) */
+@layer utilities {
+  .container-rtl { direction: rtl; }
+}

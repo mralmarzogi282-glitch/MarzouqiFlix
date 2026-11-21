@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+  <title>أعمال الممثل — MarzouqiFlix</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b0e13;--panel:#131923;--line:#273140;--text:#f4f7fb;--muted:#9da9b9;--accent:#6ebee8}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#172333 0,#0b0e13 42%);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+    .wrap{width:min(1180px,calc(100% - 32px));margin:0 auto;padding:28px 0 60px}.back{color:var(--accent);text-decoration:none}.head{display:flex;gap:22px;align-items:center;margin:34px 0 22px}.profile{width:100px;height:100px;border-radius:50%;object-fit:cover;border:2px solid var(--line);background:#202a38}.head h1{margin:0 0 8px;font-size:clamp(25px,4vw,42px)}.muted{color:var(--muted)}
+    .filters{display:flex;gap:10px;align-items:end;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:20px}.field{display:flex;flex-direction:column;gap:5px;color:var(--muted);font-size:12px}.field input,.field select{min-width:145px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:#0e141d;color:var(--text);font:inherit}.reset{padding:9px 13px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--text);cursor:pointer}.result-count{margin-inline-start:auto;color:var(--muted);font-size:13px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:18px}.card{overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:14px;transition:.2s}.card:hover{transform:translateY(-3px);border-color:var(--accent)}.card a{text-decoration:none;color:inherit}.poster{display:block;width:100%;height:275px;object-fit:cover;background:#202a38}.body{padding:12px}.title{font-weight:700;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.meta{color:var(--muted);font-size:13px;margin-top:6px}.desc{color:#cbd4df;font-size:13px;line-height:1.55;margin:8px 0 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.empty,.error{padding:28px;border:1px dashed var(--line);border-radius:14px;color:var(--muted);text-align:center}
+  </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile-brand.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app-themes.css') }}?v=20261101-themes1">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive-polish.css') }}?v=20261104-pwa4">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}?v=20261104-pwa4">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="MarzouqiFlix">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/app-icon-192.png') }}?v=20261104-pwa4">
+  <meta name="theme-color" content="#ff9f1c">
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="/">← العودة إلى الرئيسية</a>
+    <section id="person" class="head" aria-live="polite"><div class="muted">جارٍ تحميل بيانات الممثل…</div></section>
+    <section class="filters" aria-label="فرز وتصفية الأعمال">
+      <label class="field">الحد الأدنى للتقييم<input id="minRating" type="number" min="0" max="10" step="0.1" placeholder="مثال: 7"></label>
+      <label class="field">من سنة<input id="yearFrom" type="number" min="1880" max="2100" placeholder="مثال: 2010"></label>
+      <label class="field">إلى سنة<input id="yearTo" type="number" min="1880" max="2100" placeholder="مثال: 2025"></label>
+      <label class="field">الترتيب<select id="sortBy"><option value="latest">الأحدث إضافة</option><option value="year_desc">سنة الإصدار: الأحدث</option><option value="year_asc">سنة الإصدار: الأقدم</option><option value="rating_desc">التقييم: الأعلى</option><option value="rating_asc">التقييم: الأقل</option><option value="title">العنوان</option></select></label>
+      <button id="reset" class="reset" type="button">إعادة ضبط</button><span id="resultCount" class="result-count"></span>
+    </section>
+    <section id="works" class="grid"></section>
+  </main>
+  <script>
+    const DEFAULT_POSTER='/static/img/logo.png'; let allItems=[];
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    function poster(value){const raw=String(value||'').trim();if(!raw)return DEFAULT_POSTER;if(/^https?:\/\//i.test(raw)||raw.startsWith('/static/')||raw.startsWith('/api/'))return raw;if(raw.startsWith('/posters/'))return '/posters/'+raw.slice(9).split('/').filter(Boolean).map(encodeURIComponent).join('/');return '/posters/'+raw.split('/').filter(Boolean).map(encodeURIComponent).join('/');}
+    function openUrl(item){const id=Number(item?.id);if(!Number.isFinite(id)||id<=0)return '/';if(item.is_series)return `/details/${id}`;const type=String(item.type||'').toLowerCase(),mime=String(item.mime_type||'').toLowerCase();if(type.includes('كتاب')||type.includes('صورة')||mime.startsWith('image/')||mime==='application/pdf')return `/read/${id}`;if(type.includes('صوت')||mime.startsWith('audio/'))return `/listen/${id}`;return `/watch/${id}`;}
+    function rating(item){const value=item.rating??item.tmdb_rating;return value==null||Number.isNaN(Number(value))?null:Number(value);}
+    function render(){const min=parseFloat(document.getElementById('minRating').value);const from=parseInt(document.getElementById('yearFrom').value,10);const to=parseInt(document.getElementById('yearTo').value,10);const sort=document.getElementById('sortBy').value;let items=allItems.filter(item=>(Number.isNaN(min)||((rating(item)??-1)>=min))&&(Number.isNaN(from)||Number(item.year)>=from)&&(Number.isNaN(to)||Number(item.year)<=to));items.sort((a,b)=>{if(sort==='rating_desc'||sort==='rating_asc'){const d=(rating(a)??-1)-(rating(b)??-1);return sort==='rating_desc'?-d:d;}if(sort==='year_desc'||sort==='year_asc'){const d=(Number(a.year)||0)-(Number(b.year)||0);return sort==='year_desc'?-d:d;}if(sort==='title')return String(a.title||'').localeCompare(String(b.title||''),'ar');return String(b.uploaded_at||'').localeCompare(String(a.uploaded_at||''));});document.getElementById('resultCount').textContent=`${items.length.toLocaleString('ar')} عمل`;const works=document.getElementById('works');if(!items.length){works.innerHTML='<div class="empty">لا توجد نتائج تطابق التصفية الحالية.</div>';return;}works.innerHTML=items.map(item=>{const title=item.title||item.series_title||'بدون عنوان';const score=rating(item);const meta=[item.year,item.type,item.quality,score!=null?`التقييم ${score.toFixed(1)}`:''].filter(Boolean).map(esc).join(' • ');const desc=String(item.description||item.overview||'');return `<article class="card"><a href="${openUrl(item)}"><img class="poster" src="${esc(poster(item.poster))}" alt="${esc(title)}" loading="lazy" onerror="this.src='${DEFAULT_POSTER}'"><div class="body"><div class="title">${esc(title)}</div><div class="meta">${meta||'—'}</div>${desc?`<p class="desc">${esc(desc)}</p>`:''}</div></a></article>`}).join('');}
+    async function load(){const params=new URLSearchParams(location.search);const personId=params.get('person_id')||'';const name=params.get('name')||'';try{const res=await fetch(`/api/actor?person_id=${encodeURIComponent(personId)}&name=${encodeURIComponent(name)}`);const data=await res.json();if(!res.ok)throw new Error(data.error||'تعذر تحميل البيانات');const person=data.person||{};document.title=`أعمال ${person.name||name||'الممثل'} — MarzouqiFlix`;document.getElementById('person').innerHTML=`${person.photo?`<img class="profile" src="${esc(person.photo)}" alt="${esc(person.name)}" onerror="this.src='${DEFAULT_POSTER}'">`:''}<div><h1>${esc(person.name||name||'الممثل')}</h1><div class="muted">تصفح وفرز أعماله الموجودة داخل المكتبة</div></div>`;allItems=data.items||[];render();}catch(err){document.getElementById('person').innerHTML=`<div class="error">${esc(err.message)}</div>`;}}
+    ['minRating','yearFrom','yearTo','sortBy'].forEach(id=>document.getElementById(id).addEventListener('input',render));document.getElementById('reset').addEventListener('click',()=>{['minRating','yearFrom','yearTo'].forEach(id=>document.getElementById(id).value='');document.getElementById('sortBy').value='latest';render();});load();
+  </script>
+  {% include "_creator_footer.html" %}
+</body>
+</html>

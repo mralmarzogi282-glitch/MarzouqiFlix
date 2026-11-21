@@ -1,0 +1,12 @@
+@echo off
+setlocal
+set "MARZOUQIFLIX_ROOT=%~dp0"
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $root=$env:MARZOUQIFLIX_ROOT; $pidFile=Join-Path $root 'data\marzouqiflix.pid'; $hasPid=Test-Path -LiteralPath $pidFile; $proc=$null; if ($hasPid) { try { $appPid=[int]((Get-Content -LiteralPath $pidFile -Raw).Trim()) } catch { Write-Error 'The PID file is invalid; refusing to stop any process.'; exit 2 }; $proc=Get-CimInstance Win32_Process -Filter ('ProcessId = ' + $appPid) -ErrorAction SilentlyContinue } else { $listener=Get-NetTCPConnection -State Listen -LocalPort 5000 -ErrorAction SilentlyContinue | Select-Object -First 1; if (-not $listener) { Write-Host 'No PID file or MarzouqiFlix listener was found; the app may already be stopped.'; exit 0 }; $appPid=[int]$listener.OwningProcess; $proc=Get-CimInstance Win32_Process -Filter ('ProcessId = ' + $appPid) -ErrorAction SilentlyContinue; if (-not $proc -or $proc.Name -notmatch '^python(w)?\.exe$' -or $proc.CommandLine -notmatch 'app\.py') { Write-Error 'A process is using port 5000, but it is not a recognizable Python app.py process; refusing to stop it.'; exit 3 }; try { $page=Invoke-WebRequest -UseBasicParsing -TimeoutSec 4 -Uri 'http://127.0.0.1:5000/'; if ([string]$page.Content -notmatch 'MarzouqiFlix') { Write-Error 'The server on port 5000 did not identify itself as MarzouqiFlix; refusing to stop it.'; exit 3 } } catch { Write-Error 'Could not verify that the server on port 5000 is MarzouqiFlix; refusing to stop it.'; exit 3 }; Write-Host 'Found the older MarzouqiFlix process by its port and page title.' }; if (-not $proc) { if ($hasPid) { Remove-Item -LiteralPath $pidFile -Force -ErrorAction SilentlyContinue }; Write-Host 'The saved process is no longer running.'; exit 0 }; $appPath=[IO.Path]::GetFullPath((Join-Path $root 'app.py')); $matchesProject=$proc.CommandLine -match [regex]::Escape($appPath); $matchesVerifiedLegacy=(-not $hasPid) -and ($proc.CommandLine -match 'app\.py'); if ($proc.Name -notmatch '^python(w)?\.exe$' -or (-not $matchesProject -and -not $matchesVerifiedLegacy)) { Write-Error 'PID does not match this project Python app.py; refusing to stop it.'; exit 3 }; taskkill.exe /PID $appPid /T /F; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; Remove-Item -LiteralPath $pidFile -Force -ErrorAction SilentlyContinue; Write-Host 'MarzouqiFlix has been stopped.'"
+if errorlevel 1 (
+    echo Stop failed. See the PowerShell message above.
+    pause
+    exit /b 1
+)
+echo.
+pause
+exit /b 0

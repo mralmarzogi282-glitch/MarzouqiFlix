@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover" />
+  <title>تسجيل الدخول - MarzouqiFlix</title>
+
+  <!-- Tailwind CSS -->
+
+  <!-- Font Awesome -->
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    integrity="sha512-pVnbu/eh0RlfGzZpg0v7o7c2S5swRk5eHkV1T1YSlzUq6vEq4NQxQ8K7+HcBxwQ0HuE7h3uT2JswvpoVa9QdBw=="
+    crossorigin="anonymous"
+    referrerpolicy="no-referrer"
+  />
+
+  <!-- خط عربي جميل -->
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    body {
+      background-color: #111;
+      color: #eee;
+      font-family: 'Tajawal', sans-serif;
+    }
+
+    .login-container {
+      background: #1a1a2e;
+      border-radius: 12px;
+      padding: 40px;
+      max-width: 400px;
+      margin: 100px auto;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .logo {
+      text-align: center;
+      margin-bottom: 25px;
+    }
+
+    .logo img {
+      height: 70px;
+      object-fit: contain;
+    }
+
+    .logo span {
+      display: block;
+      color: #fff;
+      font-size: 26px;
+      font-weight: bold;
+      margin-top: 8px;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #333;
+      border-radius: 8px;
+      background: #333;
+      color: #fff;
+      font-size: 16px;
+    }
+
+    .btn-login {
+      width: 100%;
+      padding: 12px;
+      background: #c50202;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: 600;
+      transition: 0.2s;
+    }
+
+    .btn-login:hover {
+      opacity: 0.9;
+      transform: scale(1.02);
+    }
+
+    .message-box {
+      border-radius: 6px;
+      padding: 10px;
+      margin-top: 15px;
+      font-size: 14px;
+      text-align: center;
+      animation: fadeIn 0.4s ease-in-out;
+    }
+
+    .error-message {
+      background-color: rgba(255, 50, 50, 0.1);
+      color: #ff6b6b;
+      border: 1px solid #c50202;
+    }
+
+    .success-message {
+      background-color: rgba(50, 255, 120, 0.1);
+      color: #4ade80;
+      border: 1px solid #22c55e;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .footer-icon {
+      text-align: center;
+      margin-top: 20px;
+      color: #c50202;
+    }
+  </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile-brand.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app-themes.css') }}?v=20261101-themes1">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive-polish.css') }}?v=20261104-pwa4">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}?v=20261104-pwa4">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="MarzouqiFlix">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/app-icon-192.png') }}?v=20261104-pwa4">
+  <meta name="theme-color" content="#ff9f1c">
+</head>
+
+<body>
+  <div class="login-container">
+    <div class="logo">
+      <img src="/static/img/logo.png" alt="MarzouqiFlix" />
+      <span>MarzouqiFlix</span>
+    </div>
+
+    <form action="/login" method="post">
+      <div class="form-group">
+        <input type="text" name="username" placeholder="اسم المستخدم" required />
+      </div>
+      <div class="form-group">
+        <input type="password" name="password" placeholder="كلمة المرور" required />
+      </div>
+      <button type="submit" class="btn-login">تسجيل الدخول</button>
+
+      <!-- ✅ رسائل الخطأ أو النجاح -->
+      {% if error %}
+      <div class="message-box error-message">
+        <i class="fa-solid fa-circle-exclamation"></i>
+        {{ error }}
+      </div>
+      {% elif success %}
+      <div class="message-box success-message" id="successMessage">
+        <i class="fa-solid fa-circle-check"></i>
+        {{ success }}
+      </div>
+      {% endif %}
+    </form>
+
+    <div style="text-align:center;margin-top:16px"><a href="/" style="color:#bbb;text-decoration:underline">العودة إلى الصفحة الرئيسية</a></div>
+
+    <div class="footer-icon">
+      <i class="fas fa-play-circle text-5xl"></i>
+    </div>
+  </div>
+
+  <!-- ✅ كود لجعل رسالة النجاح تختفي بعد 2 ثانية -->
+  <script>
+    const msg = document.getElementById('successMessage');
+    if (msg) {
+      setTimeout(() => {
+        msg.style.opacity = '0';
+        msg.style.transition = 'opacity 0.5s';
+        setTimeout(() => msg.remove(), 500);
+        // تحويل بعد ثانيتين إلى الصفحة الرئيسية
+        setTimeout(() => { window.location.href = "/"; }, 2000);
+      }, 2000);
+    }
+  </script>
+  {% include "_creator_footer.html" %}
+</body>
+</html>

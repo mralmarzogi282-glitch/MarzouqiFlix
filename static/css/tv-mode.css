@@ -1,0 +1,55 @@
+/* TV / 10-foot viewing mode. Loaded only on smart-TV browsers or with ?tv=1. */
+html.tv-mode { scroll-behavior: auto; }
+html.tv-mode body { font-size: 18px; line-height: 1.55; }
+html.tv-mode .content-grid,
+html.tv-mode .movie-grid,
+html.tv-mode .media-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 28px; }
+html.tv-mode .content-grid,
+html.tv-mode .movie-grid,
+html.tv-mode .media-grid { grid-template-columns: repeat(auto-fill, minmax(clamp(190px, 14vw, 270px), 1fr)); gap: clamp(18px, 2vw, 34px); }
+html.tv-mode .content-card,
+html.tv-mode .channel-item,
+html.tv-mode .match-row,
+html.tv-mode .library-card { border-radius: 16px; }
+html.tv-mode .site-header,
+html.tv-mode .secondary-header,
+html.tv-mode .topbar { padding-top: 18px; padding-bottom: 18px; }
+html.tv-mode .hero-wrap { height: 68vh; min-height: 520px; max-height: 820px; }
+html.tv-mode .hero-content { max-width: 760px; }
+html.tv-mode .hero-content { max-width: min(760px, 52vw); }
+html.tv-mode .category-title,
+html.tv-mode h1 { font-size: 40px; }
+html.tv-mode .category-title,
+html.tv-mode h1 { font-size: clamp(32px, 3vw, 52px); }
+html.tv-mode .logo,
+html.tv-mode .brand-title { font-size: 30px; }
+html.tv-mode .logo,
+html.tv-mode .brand-title { font-size: clamp(24px, 2vw, 34px); }
+html.tv-mode .card-actions .btn,
+html.tv-mode .nav-btn,
+html.tv-mode .top-link,
+html.tv-mode .match-tab,
+html.tv-mode .filter-button,
+html.tv-mode .action-btn,
+html.tv-mode .player-actions button,
+html.tv-mode .channel-item,
+html.tv-mode .subcategory-card { min-height: 52px; padding: 12px 18px; font-size: 17px; }
+html.tv-mode :focus,
+html.tv-mode :focus-visible {
+  outline: 4px solid #ffd166 !important;
+  outline-offset: 4px !important;
+  box-shadow: 0 0 0 7px rgba(255, 209, 102, .28), 0 12px 32px rgba(0, 0, 0, .65) !important;
+  z-index: 20;
+}
+html.tv-mode .content-card:focus-within,
+html.tv-mode .match-row:focus-within,
+html.tv-mode .channel-item:focus-within { transform: scale(1.035); }
+html.tv-mode .video-wrapper,
+html.tv-mode .video-wrap { border-radius: 16px; }
+html.tv-mode .player-actions,
+html.tv-mode .nav-btns,
+html.tv-mode .nav-links { gap: 14px; }
+html.tv-mode .container,
+html.tv-mode .page-container,
+html.tv-mode .content,
+html.tv-mode .main-content { max-width: 1800px; }

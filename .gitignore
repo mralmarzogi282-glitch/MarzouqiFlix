@@ -1,0 +1,35 @@
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.crt
+certs/*
+!certs/README.md
+
+# Local user state; never publish these with application releases.
+config/*
+data/*
+media/*
+posters/*
+logs/*
+!data/*.example
+!config/*.example
+
+# Build and developer artifacts.
+__pycache__/
+*.py[cod]
+*.bak
+*.tmp
+*.log
+build/
+dist/
+*.exe
+*.zip
+*.sha256
+.spec
+*.spec
+.venv/
+venv/
+node_modules/
+!MarzouqiFlix.spec

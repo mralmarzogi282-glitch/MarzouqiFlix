@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>الأرشيف الكروي | MarzouqiFlix</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/fonts.css') }}">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <style>
+    :root{color-scheme:dark;--bg:#0b1118;--panel:#131d27;--panel2:#182531;--line:#293b49;--text:#f0f5f8;--muted:#91a2af;--gold:#ffd700;--gold-soft:#ffdb70;--green:#5de0a6;--red:#ff7c84;--shadow:0 16px 42px #0007}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0,#3a2d08 0,transparent 34%),var(--bg);color:var(--text);font-family:'Tajawal',Tahoma,sans-serif;min-height:100vh}.shell{max-width:1280px;margin:0 auto;padding:22px 18px 50px}.topbar{display:flex;align-items:center;gap:15px;padding:8px 0 18px;border-bottom:1px solid var(--line)}.brand-mark{width:48px;height:48px;border-radius:15px;background:linear-gradient(145deg,#ffe36b,#a87808);display:grid;place-items:center;color:#211800;box-shadow:0 0 25px #ffd70033;font-size:20px}.brand-title{font-size:20px;font-weight:900}.brand-sub{color:var(--muted);font-size:12px;margin-top:3px}.top-actions{margin-right:auto;display:flex;gap:8px}.top-link{border:1px solid var(--line);background:#15212b;color:#dbe8ef;border-radius:10px;padding:9px 13px;display:inline-flex;align-items:center;gap:8px;text-decoration:none}.top-link:hover{border-color:#ffd700;color:#fff}.panel{background:linear-gradient(145deg,#15202a,#101821);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}.archive-header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0}.archive-header h1{margin:0;font-size:28px}.summary{color:var(--muted);font-size:13px}.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:14px;background:#0f1b25;border:1px solid var(--line);border-radius:14px;margin-bottom:18px}.search-box{flex:1 1 260px;display:flex;align-items:center;gap:10px;background:#101922;border:1px solid #354c5d;border-radius:12px;padding:0 12px;min-height:48px}.search-box input, .select-control{background:transparent;border:none;outline:none;color:var(--text);width:100%;font:inherit}.select-control{background:#101922;border:1px solid #354c5d;border-radius:12px;padding:10px 12px;min-width:180px}.search-box input::placeholder{color:#8da3b1}.filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;flex:1}.actions{display:flex;gap:8px;flex-wrap:wrap}.action-btn{border:1px solid #3b4e60;background:#1a2a33;color:#dfeaf3;border-radius:10px;padding:10px 12px;cursor:pointer}.action-btn.primary{background:#3c2d09;border-color:#d4a722;color:#f8d77a}.records{display:grid;gap:12px}.record-card{padding:16px 14px;border-radius:12px;background:#111b24;border:1px solid #2d3f4f}.record-top{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.record-meta{font-size:12px;color:#a7b9c8}.record-title{font-weight:800;font-size:18px;margin-top:8px}.result-line{margin-top:8px;color:#f6d773;font-size:14px}.source-line{margin-top:10px;font-size:11px;color:#8ea3b1}.empty{padding:30px 18px;text-align:center;color:var(--muted)}.badge{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:#1a311f;color:#aaf0bf;border:1px solid #375b3f;font-size:11px}.stats{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.stat-pill{padding:6px 10px;border-radius:999px;background:#18242f;border:1px solid #344b5f;color:#dfeaf3;font-size:11px}@media(max-width:700px){.shell{padding:14px 12px 30px}.archive-header h1{font-size:22px}.controls{padding:12px}.search-box{min-height:44px}.select-control{min-width:100%}.record-top{align-items:flex-start;flex-direction:column}}
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <span class="brand-mark"><i class="fa-solid fa-play" aria-hidden="true"></i></span>
+      <div><div class="brand-title">MarzouqiFlix مباشر</div><div class="brand-sub">الأرشيف الكروي</div></div>
+      <nav class="top-actions" aria-label="الروابط السريعة">
+        <a class="top-link" href="/"><i class="fa-solid fa-house"></i> الرئيسية</a>
+        <a class="top-link" href="/live"><i class="fa-solid fa-tv"></i> المباريات</a>
+      </nav>
+    </header>
+
+    <section class="archive-header">
+      <div>
+        <h1>الأرشيف الكروي</h1>
+        <div class="summary">مستودعات RSSSF الرسمية · نتائج المواسم السابقة · بطولات وأندية وملفات تاريخية</div>
+      </div>
+      <div class="badge"><i class="fa-solid fa-database"></i> مصدر RSSSF</div>
+    </section>
+
+    <section class="panel controls" aria-label="فلترة الأرشيف">
+      <div class="search-box">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input id="archiveSearch" type="search" placeholder="ابحث عن فريق أو بطولة أو سنة…">
+      </div>
+      <div class="filter-grid">
+        <select id="archiveCompetition" class="select-control" aria-label="فلترة حسب البطولة"><option value="all">جميع البطولات</option></select>
+        <select id="archiveYear" class="select-control" aria-label="فلترة حسب السنة"><option value="all">كل السنوات</option></select>
+        <select id="archiveTeam" class="select-control" aria-label="فلترة حسب الفريق"><option value="all">كل الفرق</option></select>
+      </div>
+      <div class="actions">
+        <button id="refreshArchiveBtn" class="action-btn primary" type="button"><i class="fa-solid fa-arrows-rotate"></i> تحديث البيانات</button>
+        <button id="resetArchiveBtn" class="action-btn" type="button"><i class="fa-solid fa-rotate-left"></i> إعادة ضبط</button>
+      </div>
+    </section>
+
+    <section class="panel" style="padding:16px">
+      <div id="archiveStatus" class="summary">جارٍ تحميل الأرشيف…</div>
+      <div id="archiveRecords" class="records"></div>
+    </section>
+  </main>
+
+  <script>
+    const archiveStatus = document.getElementById('archiveStatus');
+    const archiveRecords = document.getElementById('archiveRecords');
+    const competitionSelect = document.getElementById('archiveCompetition');
+    const yearSelect = document.getElementById('archiveYear');
+    const teamSelect = document.getElementById('archiveTeam');
+    const searchBox = document.getElementById('archiveSearch');
+    let archiveData = { records: [], competitions: [], years: [], teams: [] };
+
+    function renderRecords(records) {
+      archiveRecords.innerHTML = '';
+      if (!records.length) {
+        archiveRecords.innerHTML = '<div class="empty"><i class="fa-solid fa-box-archive" style="font-size:24px;display:block;margin-bottom:8px"></i>لا توجد نتائج تطابق الفلاتر الحالية.</div>';
+        return;
+      }
+      records.forEach((item) => {
+        const card = document.createElement('article');
+        card.className = 'record-card';
+        const type = item.type === 'match' ? 'نتيجة مباراة' : 'بيانات جدول';
+        const home = item.home || item.team || '—';
+        const away = item.away || '—';
+        const result = item.type === 'match'
+          ? `${item.home_score ?? '?'} - ${item.away_score ?? '?'}`
+          : 'جدول/إحصاء';
+        const title = item.type === 'match' ? `${home} vs ${away}` : home;
+        card.innerHTML = `
+          <div class="record-top">
+            <span class="badge"><i class="fa-solid fa-trophy"></i> ${item.competition || 'بطولة'}</span>
+            <span class="record-meta">${type} · ${item.season || item.date || '—'}</span>
+          </div>
+          <div class="record-title">${title}</div>
+          <div class="result-line">${item.type === 'match' ? `النتيجة: ${result} · ${item.date || 'تاريخ غير محدد'}` : `الجدول: ${result}`}</div>
+          <div class="stats">
+            ${item.date ? `<span class="stat-pill">${item.date}</span>` : ''}
+            ${item.season ? `<span class="stat-pill">الموسم: ${item.season}</span>` : ''}
+            ${item.source_name ? `<span class="stat-pill">المصدر: ${item.source_name}</span>` : ''}
+          </div>
+          <div class="source-line">المصدر الأصلي: ${item.source_url || 'RSSSF'} · ${item.country || 'عالمية'}</div>
+        `;
+        archiveRecords.appendChild(card);
+      });
+    }
+
+    function populateSelect(select, values, label) {
+      const current = select.value;
+      select.innerHTML = `<option value="all">${label}</option>` + values.map((value) => `<option value="${value}">${value}</option>`).join('');
+      if (values.includes(current)) {
+        select.value = current;
+      } else {
+        select.value = 'all';
+      }
+    }
+
+    function applyFilters() {
+      const query = searchBox.value.trim().toLowerCase();
+      const competition = competitionSelect.value;
+      const year = yearSelect.value;
+      const team = teamSelect.value;
+      const filtered = archiveData.records.filter((item) => {
+        if (competition !== 'all' && (item.competition || '') !== competition) return false;
+        if (year !== 'all' && String(item.season || '').indexOf(year) === -1 && String(item.date || '').indexOf(year) === -1) return false;
+        const teamValue = item.home || item.away || item.team || '';
+        if (team !== 'all' && teamValue !== team) return false;
+        if (!query) return true;
+        const haystack = `${item.competition || ''} ${item.season || ''} ${item.home || ''} ${item.away || ''} ${item.team || ''} ${item.date || ''}`.toLowerCase();
+        return haystack.includes(query);
+      });
+      renderRecords(filtered);
+      archiveStatus.textContent = `عرض ${filtered.length} من ${archiveData.records.length} سجلًا · آخر تحديث: ${archiveData.updated_at || 'غير متوفر'}`;
+    }
+
+    async function loadArchive() {
+      archiveStatus.textContent = 'جارٍ تحميل الأرشيف…';
+      try {
+        const response = await fetch('/api/rsssf/archive', { cache: 'no-store' });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'تعذر تحميل الأرشيف.');
+        archiveData = data;
+        populateSelect(competitionSelect, data.competitions || [], 'جميع البطولات');
+        populateSelect(yearSelect, data.years || [], 'كل السنوات');
+        populateSelect(teamSelect, data.teams || [], 'كل الفرق');
+        renderRecords(data.records || []);
+        archiveStatus.textContent = `عرض ${data.records?.length || 0} سجلًا · آخر تحديث: ${data.updated_at || 'غير متوفر'} · المصدر: RSSSF`;
+      } catch (error) {
+        archiveStatus.textContent = error.message || 'تعذر تحميل الأرشيف.';
+        archiveRecords.innerHTML = '<div class="empty">تعذّر تحميل البيانات من RSSSF. جرب التحديث لاحقًا.</div>';
+      }
+    }
+
+    document.getElementById('refreshArchiveBtn').addEventListener('click', async () => {
+      archiveStatus.textContent = 'جارٍ تحديث RSSSF…';
+      try {
+        const response = await fetch('/api/rsssf/archive/refresh', { cache: 'no-store' });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'تعذر تحديث RSSSF');
+        await loadArchive();
+        archiveStatus.textContent = `تم تحديث RSSSF بنجاح · ${data.count || 0} سجلًا · ${data.updated_at || ''}`;
+      } catch (error) {
+        archiveStatus.textContent = error.message || 'تعذر تحديث RSSSF';
+      }
+    });
+
+    document.getElementById('resetArchiveBtn').addEventListener('click', () => {
+      searchBox.value = '';
+      competitionSelect.value = 'all';
+      yearSelect.value = 'all';
+      teamSelect.value = 'all';
+      applyFilters();
+    });
+
+    [searchBox, competitionSelect, yearSelect, teamSelect].forEach((element) => {
+      element.addEventListener('input', applyFilters);
+      element.addEventListener('change', applyFilters);
+    });
+
+    loadArchive();
+  </script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+/* Five selectable palettes. Theme id is set on <html data-app-theme="...">. */
+html[data-app-theme="midnight"] {
+  color-scheme: dark; --bg:#080808; --panel:#111214; --panel2:#191b1f; --sidebar:#10161d;
+  --line:#292d32; --text:#f5f5f5; --muted:#a3a8af; --accent:#ff9f1c; --accent1:#ff9f1c;
+  --accent2:#ffd166; --blue:#00a4dc; --blue2:#087fa8; --cyan:#2bc2e8; --green:#42d39a; --red:#ff777e;
+  --gold:#ffd166; --link:#ffbc59; --shadow:0 12px 32px #0005;
+}
+html[data-app-theme="ocean"] {
+  color-scheme: dark; --bg:#07131e; --panel:#102332; --panel2:#163044; --sidebar:#0b1b29;
+  --line:#244254; --text:#eef8ff; --muted:#a0bacb; --accent:#43c5f1; --accent1:#43c5f1;
+  --accent2:#9ae7ff; --blue:#32bce8; --blue2:#1585ad; --cyan:#43c5f1; --green:#54d6ad; --red:#ff8791;
+  --gold:#9ae7ff; --link:#7cdbff; --shadow:0 12px 32px #00101b88;
+}
+html[data-app-theme="emerald"] {
+  color-scheme: dark; --bg:#07140f; --panel:#11251c; --panel2:#193328; --sidebar:#0b1c14;
+  --line:#2b4a39; --text:#f0fff6; --muted:#a7c6b2; --accent:#45d391; --accent1:#45d391;
+  --accent2:#b6f2ca; --blue:#39cfa0; --blue2:#188b68; --cyan:#48d5bc; --green:#45d391; --red:#ff8a8a;
+  --gold:#b6f2ca; --link:#7be3ae; --shadow:0 12px 32px #00170d88;
+}
+html[data-app-theme="violet"] {
+  color-scheme: dark; --bg:#110d1b; --panel:#20172d; --panel2:#2b203c; --sidebar:#181225;
+  --line:#49375d; --text:#faf5ff; --muted:#c0b2d0; --accent:#b690ff; --accent1:#b690ff;
+  --accent2:#f1a0ff; --blue:#a68aff; --blue2:#7452c6; --cyan:#cf9bff; --green:#64d7b1; --red:#ff8cb7;
+  --gold:#e4b1ff; --link:#d0afff; --shadow:0 12px 32px #09031399;
+}
+html[data-app-theme="pearl"] {
+  color-scheme: light; --bg:#f2f5f8; --panel:#ffffff; --panel2:#e9eef3; --sidebar:#e8edf2;
+  --line:#d2dce5; --text:#18232d; --muted:#536575; --accent:#b45c00; --accent1:#b45c00;
+  --accent2:#7f3f00; --blue:#08799f; --blue2:#075d7a; --cyan:#08799f; --green:#16764f; --red:#b33b43;
+  --gold:#8a4d00; --link:#075d7a; --shadow:0 10px 28px #24384a1c;
+}
+
+html[data-app-theme] body { background:var(--bg) !important; color:var(--text) !important; }
+html[data-app-theme] .panel,
+html[data-app-theme] .library-card,
+html[data-app-theme] .library-mini,
+html[data-app-theme] .task-card,
+html[data-app-theme] .setting-item,
+html[data-app-theme] .stat,
+html[data-app-theme] .content-card {
+  background:var(--panel) !important; border-color:var(--line) !important; color:var(--text);
+}
+html[data-app-theme] .site-header,
+html[data-app-theme] .secondary-header,
+html[data-app-theme] .topbar,
+html[data-app-theme] .sidebar { background-color:var(--panel) !important; border-color:var(--line) !important; }
+html[data-app-theme] .section-title,
+html[data-app-theme] .page-head h1,
+html[data-app-theme] .movie-title,
+html[data-app-theme] .card-title { color:var(--text); }
+html[data-app-theme] .section-sub,
+html[data-app-theme] .card-meta,
+html[data-app-theme] .movie-sub,
+html[data-app-theme] .field .hint { color:var(--muted) !important; }
+html[data-app-theme] .text-link,
+html[data-app-theme] .back-link { color:var(--link) !important; }
+html[data-app-theme] .btn.primary,
+html[data-app-theme] .btn-primary,
+html[data-app-theme] .nav-btn.active { background-color:var(--blue) !important; border-color:var(--blue) !important; }
+html[data-app-theme] .mz-creator-footer { background:var(--panel) !important; color:var(--muted) !important; border-color:var(--line) !important; }
+
+html[data-app-theme="pearl"] .site-header,
+html[data-app-theme="pearl"] .secondary-header,
+html[data-app-theme="pearl"] .topbar,
+html[data-app-theme="pearl"] .sidebar,
+html[data-app-theme="pearl"] header {
+  background-color:rgba(255,255,255,.96) !important; color:var(--text) !important; border-color:var(--line) !important;
+}
+html[data-app-theme="pearl"] .panel,
+html[data-app-theme="pearl"] .library-card,
+html[data-app-theme="pearl"] .library-mini,
+html[data-app-theme="pearl"] .task-card,
+html[data-app-theme="pearl"] .setting-item,
+html[data-app-theme="pearl"] .stat,
+html[data-app-theme="pearl"] .content-card,
+html[data-app-theme="pearl"] .movie-card {
+  background:var(--panel) !important; color:var(--text) !important; box-shadow:var(--shadow) !important;
+}
+html[data-app-theme="pearl"] .field .hint,
+html[data-app-theme="pearl"] .section-sub,
+html[data-app-theme="pearl"] .muted,
+html[data-app-theme="pearl"] .movie-sub,
+html[data-app-theme="pearl"] .card-meta { color:var(--muted) !important; }
+html[data-app-theme="pearl"] input,
+html[data-app-theme="pearl"] select,
+html[data-app-theme="pearl"] textarea,
+html[data-app-theme="pearl"] .input,
+html[data-app-theme="pearl"] .select { background:#fff !important; color:var(--text) !important; border-color:var(--line) !important; }

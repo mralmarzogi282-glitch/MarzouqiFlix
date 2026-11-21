@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>مصادر البيانات | MarzouqiFlix</title>
+  <style>
+    :root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#0b0e13;color:#f5f7fa;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;place-items:center;padding:24px}.card{width:min(680px,100%);padding:32px;border:1px solid #252b35;border-radius:18px;background:#11161e;box-shadow:0 20px 70px #0006}a{color:#6ebee8}.brand{font-size:13px;letter-spacing:.16em;color:#8b96a8;text-transform:uppercase}.back{display:inline-block;margin-bottom:24px;text-decoration:none}.tmdb{display:block;width:min(230px,70%);height:auto;margin:24px 0 16px}.notice{font-size:19px;line-height:1.65;font-weight:650}.arabic{color:#c5ced9;line-height:1.8}.small{color:#8b96a8;font-size:13px;line-height:1.7;margin-top:24px}
+  </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile-brand.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app-themes.css') }}?v=20261101-themes1">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive-polish.css') }}?v=20261104-pwa4">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}?v=20261104-pwa4">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="MarzouqiFlix">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/app-icon-192.png') }}?v=20261104-pwa4">
+  <meta name="theme-color" content="#ff9f1c">
+</head>
+<body>
+  <main class="card">
+    <a class="back" href="/">العودة إلى المكتبة</a>
+    <div class="brand">مصادر البيانات والإسناد</div>
+    <h1>بيانات الأفلام والبوسترات</h1>
+    <p class="arabic">تستخدم هذه المكتبة بيانات وصوراً من The Movie Database (TMDb) عند تفعيل مفتاح الخدمة في إعدادات الخادم.</p>
+    <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer" aria-label="The Movie Database">
+      <img class="tmdb" src="{{ url_for('static', filename='img/tmdb-logo.svg') }}" alt="The Movie Database TMDb">
+    </a>
+    <p class="notice">This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
+    <p class="arabic">هذا التطبيق يستخدم TMDb وواجهاته البرمجية، لكنه غير معتمد أو مصادق عليه من TMDb.</p>
+    <p class="small">تُجلب البيانات الوصفية والبوسترات فقط. تبقى ملفات الفيديو والصوت والكتب في مساراتها الأصلية على قرص الخادم.</p>
+  </main>
+  {% include "_creator_footer.html" %}
+</body>
+</html>

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover" />
+  <title>MarzouqiFlix | الصفحة غير موجودة</title>
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/fonts.css') }}">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+  <style>
+    :root {
+      --bg: #040404;
+      --panel: #0b0b0b;
+      --muted: #a8a8a8;
+      --text: #f5f5f5;
+      --accent1: #ff9f1c;
+      --accent2: #ffd166;
+      --card: #0f0f10;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: linear-gradient(180deg, #030303 0%, #070707 100%);
+      color: var(--text);
+      font-family: 'Tajawal', sans-serif;
+      line-height: 1.6;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .logo-container {
+      text-align: center;
+      margin: 40px 0;
+    }
+
+    .logo-icon {
+      color: var(--accent1);
+      font-size: 48px;
+      margin-bottom: 10px;
+    }
+
+    .logo-text {
+      font-size: 32px;
+      font-weight: bold;
+    }
+    .logo-text span {
+      color: var(--accent1);
+    }
+
+    .error-container {
+      max-width: 600px;
+      margin: auto;
+      text-align: center;
+      padding: 40px 20px;
+      background: var(--panel);
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .error-code {
+      font-size: 100px;
+      font-weight: 800;
+      color: var(--accent1);
+      margin: 20px 0;
+      text-shadow: 0 0 10px rgba(255, 159, 28, 0.3);
+    }
+
+    .error-message {
+      font-size: 20px;
+      margin: 10px 0 30px;
+      color: var(--muted);
+    }
+
+    .btn-home {
+      display: inline-block;
+      background: linear-gradient(90deg, var(--accent1), var(--accent2));
+      color: #111;
+      text-decoration: none;
+      padding: 12px 30px;
+      border-radius: 30px;
+      font-weight: bold;
+      font-size: 16px;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .btn-home:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 6px 15px rgba(255, 159, 28, 0.4);
+    }
+
+    footer {
+      margin-top: auto;
+      text-align: center;
+      padding: 20px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+  </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile-brand.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app-themes.css') }}?v=20261101-themes1">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive-polish.css') }}?v=20261104-pwa4">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}?v=20261104-pwa4">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="MarzouqiFlix">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/app-icon-192.png') }}?v=20261104-pwa4">
+  <meta name="theme-color" content="#ff9f1c">
+</head>
+<body>
+
+  <div class="logo-container">
+    <div class="logo-icon"><i class="fas fa-play-circle"></i></div>
+    <div class="logo-text">Marzouqi<span>Flix</span></div>
+  </div>
+
+  <div class="error-container">
+    <div class="error-code">404</div>
+    <h1>الصفحة غير موجودة</h1>
+    <p class="error-message">
+      عذرًا، لم نعثر على الصفحة المطلوبة. تحقق من الرابط أو عد إلى الصفحة الرئيسية.
+    </p>
+    <a href="/" class="btn-home"><i class="fas fa-home"></i> العودة إلى الرئيسية</a>
+  </div>
+
+  {% include "_creator_footer.html" %}
+
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover" />
+  <title>MarzouqiFlix - الإعدادات</title>
+  <link rel="stylesheet" href="/static/css/tw.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile-brand.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app-themes.css') }}?v=20261101-themes1">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive-polish.css') }}?v=20261104-pwa4">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}?v=20261104-pwa4">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="MarzouqiFlix">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/app-icon-192.png') }}?v=20261104-pwa4">
+  <meta name="theme-color" content="#ff9f1c">
+</head>
+<body class="bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-200 min-h-screen flex">
+
+  <!-- Sidebar -->
+  <aside class="w-64 bg-white dark:bg-gray-800 border-r dark:border-gray-700 p-4 hidden md:flex md:flex-col">
+    <div class="flex items-center gap-3 mb-6">
+      <i class="fas fa-play-circle text-green-400"></i>
+      <div>
+        <h2 class="text-xl font-bold">MarzouqiFlix</h2>
+        <p class="text-xs text-gray-400">لوحة إدارة</p>
+      </div>
+    </div>
+    <nav id="nav" class="space-y-1"></nav>
+    <div class="mt-auto pt-4 text-xs text-gray-500">vAdmin • RTL</div>
+  </aside>
+
+  <!-- Main content -->
+  <main class="flex-1 p-4 md:p-6">
+    <header class="space-y-3 mb-6">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <h1 class="text-2xl font-bold">الإعدادات</h1>
+          <p class="text-sm text-gray-400">إدارة إعدادات التطبيق</p>
+        </div>
+      </div>
+    </header>
+
+    <div class="bg-white dark:bg-gray-800 p-4 rounded shadow">
+      <h3 class="font-semibold mb-2">مفتاح TMDB API</h3>
+      <form id="tmdbForm" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <input name="tmdb_api_key" type="text" placeholder="أدخل مفتاح TMDB API" class="px-3 py-2 bg-gray-100 dark:bg-gray-700 rounded" />
+        <button class="px-4 py-2 bg-blue-600 text-white rounded">حفظ</button>
+      </form>
+    </div>
+  </main>
+
+  <script>
+    // Your settings page specific JS will go here
+  </script>
+  {% include "_creator_footer.html" %}
+</body>
+</html>

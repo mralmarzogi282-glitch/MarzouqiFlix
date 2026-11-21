@@ -1,0 +1,104 @@
+/* Mobile layout pass for MarzouqiFlix pages. Loaded after each page's own styles. */
+*, *::before, *::after { box-sizing: border-box; }
+html { width: 100%; max-width: 100%; }
+body { width: 100%; max-width: 100%; overflow-x: hidden; }
+img, video, iframe { max-width: 100%; }
+button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+.pwa-install-button { position:fixed; z-index:999; left:max(14px, env(safe-area-inset-left)); bottom:calc(14px + env(safe-area-inset-bottom)); display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:10px 14px; border:1px solid #ffffff30; border-radius:999px; background:#151d26; color:#fff; box-shadow:0 8px 24px #0006; font-weight:800; cursor:pointer; }
+.pwa-install-button[hidden] { display:none !important; }
+.pwa-notification-button { left:auto; right:max(14px, env(safe-area-inset-right)); }
+html[data-app-theme="pearl"] .pwa-install-button { background:#fff; color:#18232d; border-color:#d2dce5; }
+
+@media (max-width: 700px) {
+  main, .container, .page-container, .content, .main-content, .wrap, .shell { min-width: 0; max-width: 100%; }
+  .container, .page-container, .wrap { padding-left: max(12px, env(safe-area-inset-left)) !important; padding-right: max(12px, env(safe-area-inset-right)) !important; }
+  .content-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 9px !important;
+  }
+  .content-card { min-width: 0 !important; width: 100% !important; border-radius: 10px !important; overflow: hidden; }
+  .content-card .card-image { width: 100% !important; height: auto !important; aspect-ratio: 2 / 3; object-fit: cover; }
+  .content-card .card-title, .content-card .cover-title { font-size: 12px !important; line-height: 1.45 !important; }
+  .content-card .card-meta { font-size: 10px !important; }
+  .movies-slider { gap: 9px !important; }
+  .movie-card { width: 104px !important; min-width: 104px !important; max-width: 104px !important; }
+  .movie-card img { display: block; width: 100% !important; height: 150px !important; object-fit: cover; }
+  .movie-card .movie-title { font-size: 12px !important; line-height: 1.4 !important; }
+  .movie-card .movie-sub, .movie-card .movie-meta { font-size: 10px !important; }
+  .poster { max-width: 38vw; }
+  .table-wrap, .table-responsive { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .action-panel, .toolbar, .library-actions, .nav-btns { flex-wrap: wrap; }
+  input, select, textarea { max-width: 100%; }
+  .mz-creator-footer { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 380px) {
+  .content-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 7px !important; }
+  .content-card .card-title, .content-card .cover-title { font-size: 11px !important; }
+  .movie-card { width: 94px !important; min-width: 94px !important; max-width: 94px !important; }
+  .movie-card img { height: 136px !important; }
+}
+
+@media (max-width: 700px) {
+  body.category-page { padding: 10px !important; }
+  body.category-page .logo-container { margin: 4px 0 9px; }
+  body.category-page .logo-icon { font-size: 21px; margin-bottom: 0; }
+  body.category-page .logo-text { font-size: 18px; }
+  body.category-page .category-header { width: 100%; margin: 0 auto 12px; }
+  body.category-page .category-title { font-size: 19px !important; line-height: 1.3; margin-bottom: 3px; }
+  body.category-page .category-description { font-size: 11px; }
+  body.category-page .navigation { width: 100%; margin: 10px auto 14px; padding: 8px; }
+  body.category-page .nav-links { flex-direction: row !important; flex-wrap: nowrap; justify-content: flex-start; align-items: center; gap: 7px; overflow-x: auto; overscroll-behavior-inline: contain; padding-bottom: 3px; }
+  body.category-page .nav-links a { flex: 0 0 auto; padding: 5px 9px; font-size: 10px; white-space: nowrap; }
+  body.category-page .subcategories { width: 100%; margin: 10px auto 14px; padding: 11px; }
+  body.category-page .subcategories h3 { font-size: 13px; margin-bottom: 6px; }
+  body.category-page .subcategory-card { min-width: auto; padding: 5px 8px; font-size: 10px; }
+  body.category-page .content-grid { width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; margin: 10px auto 0; }
+  body.category-page .content-card { min-width: 0 !important; width: 100% !important; border-radius: 9px !important; }
+  body.category-page .card-cover { width: 100%; aspect-ratio: 2 / 3; }
+  body.category-page .content-card .card-image { width: 100% !important; height: 100% !important; aspect-ratio: auto; object-fit: cover; }
+  body.category-page .card-overlay { opacity: 1 !important; pointer-events: auto !important; padding: 30px 6px 7px; gap: 5px; background: linear-gradient(180deg, transparent 5%, rgba(0,0,0,.88) 100%); }
+  body.category-page .cover-title { opacity: 0 !important; }
+  body.category-page .overlay-title { font-size: 11px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  body.category-page .overlay-description { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: #f0f0f0; font-size: 9px; line-height: 1.25; }
+  body.category-page .card-meta { gap: 3px; font-size: 8px; line-height: 1.2; white-space: nowrap; }
+  body.category-page .card-meta span:last-child { display: inline; }
+  body.category-page .card-actions { flex-direction: row; gap: 3px; }
+  body.category-page .card-actions .btn:not(.btn-primary) { display: block; }
+  body.category-page .card-actions .btn { flex: 1 1 0; min-width: 0; min-height: 27px; padding: 4px 1px; font-size: 8px; line-height: 1.2; white-space: nowrap; }
+  body.category-page .genre-badge { top: 6px; right: 6px; padding: 3px 6px; font-size: 9px; }
+  body.category-page .empty-state { width: 100%; margin: 14px auto; padding: 22px 14px; border-radius: 12px; }
+  body.category-page .empty-state h3 { font-size: 18px; }
+  body.category-page .empty-state p { font-size: 13px; }
+  body.category-page .pagination { justify-content: center; margin: 18px auto 0; gap: 9px; }
+  body.category-page .pagination-links { gap: 5px; }
+  body.category-page footer { padding: 24px 8px 16px; font-size: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+/* Accessible hierarchical media groups in the administration index. */
+.admin-expand-group, .admin-season-toggle { min-height: 40px; margin: 5px 4px; white-space: normal; }
+.admin-expand-group[aria-expanded="true"], .admin-season-toggle[aria-expanded="true"] { outline: 2px solid var(--accent1, #d7ad55); }
+.admin-group-detail > td { padding: 10px 14px !important; background: rgba(20,28,38,.72); }
+.admin-group-panel { display: grid; gap: 8px; min-width: 0; }
+.admin-group-status { margin: 4px 0; padding: 8px; color: var(--muted, #aaa); }
+.admin-season { border: 1px solid #ffffff20; border-radius: 10px; padding: 7px; }
+.admin-season-episodes { display: grid; gap: 6px; margin: 8px 4px 3px; }
+.admin-season-episodes[hidden] { display: none !important; }
+.admin-detail-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 8px; background: #ffffff0a; min-width: 0; }
+.admin-detail-line > span { overflow-wrap: anywhere; }
+.admin-subfolder > .admin-season-episodes { padding-inline-start: 12px; border-inline-start: 2px solid #ffffff25; }
+.admin-group-detail a:focus-visible, .admin-group-detail button:focus-visible { outline: 3px solid #f2c75c; outline-offset: 2px; }
+@media (max-width: 700px) {
+  .admin-detail-line { align-items: flex-start; flex-wrap: wrap; }
+  .admin-detail-line .btn, .admin-season-toggle, .admin-expand-group { min-height: 44px; }
+}
+
+@media (max-width: 430px) {
+  .pwa-install-button { min-height:42px; gap:6px; padding:9px 11px; font-size:12px; }
+  .pwa-install-button span:last-child { max-width:112px; white-space:nowrap; }
+}
