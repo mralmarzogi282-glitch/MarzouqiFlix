@@ -6,15 +6,20 @@ import atexit
 import ctypes
 import json
 import sys
+import time
 import hashlib
 import glob
 import base64
+import subprocess
+import shutil
 import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from runtime_paths import APP_HOME, ensure_user_directories
+from runtime_paths import (APP_HOME, ensure_user_directories, get_database_path, get_settings_path, get_backup_directory, get_hls_root, resolve_app_path)
 
 ensure_user_directories()
+os.environ.setdefault("MARZOUQIFLIX_TIMEZONE", "Asia/Aden")
+os.environ.setdefault("TZ", "Asia/Aden")
 
 
 def force_utf8_stdio():
@@ -33,14 +38,17 @@ def force_utf8_stdio():
 force_utf8_stdio()
 import sqlite3
 import threading
+from contextlib import contextmanager
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import time
 import uuid
 import secrets
+import hmac
 import mimetypes
-from urllib.parse import quote, urlsplit, urlencode
+from urllib.parse import quote, unquote, urlsplit, urlencode
 from urllib.request import Request as URLRequest, urlopen
 from urllib.error import HTTPError, URLError
+import math
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 from sports_news_service import get_sports_news
@@ -55,6 +63,12 @@ try:
 except ImportError:
     pass
 import sportapi_service
+from central_error_service import log_error, read_errors
+mimetypes.add_type('video/x-flv', '.flv')
+mimetypes.add_type('video/mp2t', '.ts')
+mimetypes.add_type('video/mp4', '.m4v')
+mimetypes.add_type('video/x-msvideo', '.avi')
+mimetypes.add_type('video/x-matroska', '.mkv')
 try:
     from pywebpush import webpush, WebPushException
 except ImportError:
@@ -68,14 +82,92 @@ from library_service import (
 from tmdb_service import TMDBClient, TMDBError, IMAGE_BASE
 from backup_database import (
     BACKUP_LOCK, check_database_integrity, create_database_backup, restore_database_backup,
+    recover_unfinished_restore,
 )
+import hls_service
 
 app = Flask(__name__)
-app.secret_key = os.environ.get('FLASK_SECRET_KEY') or os.urandom(32)
+
+# Persistent session signing key; environment override is optional.
+SECRET_ENV = os.environ.get('FLASK_SECRET_KEY', '').strip()
+SECRET_FILE = APP_HOME / 'config' / 'flask-secret.key'
+if SECRET_ENV:
+    app.secret_key = SECRET_ENV
+else:
+    SECRET_FILE.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if SECRET_FILE.exists():
+            app.secret_key = SECRET_FILE.read_text(encoding='ascii').strip() or None
+        else:
+            app.secret_key = secrets.token_urlsafe(48)
+            fd = os.open(str(SECRET_FILE), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, 'w', encoding='ascii') as key_file:
+                key_file.write(app.secret_key + '\n')
+    except OSError:
+        app.secret_key = secrets.token_urlsafe(48)
+if not app.secret_key:
+    app.secret_key = secrets.token_urlsafe(48)
+
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE='Lax',
+    SESSION_COOKIE_SECURE=(os.environ.get('FLASK_COOKIE_SECURE', '').strip().lower() in {'1','true','yes','on'}),
+    SESSION_COOKIE_NAME='marzouqiflix_session',
+    PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
 )
+
+LOGIN_ATTEMPT_LOCK = threading.RLock()
+LOGIN_ATTEMPTS = {}
+LOGIN_MAX_FAILURES = 5
+LOGIN_LOCKOUT_SECONDS = 15 * 60
+
+def _client_key():
+    forwarded = request.headers.get('X-Forwarded-For', '')
+    ip = forwarded.split(',', 1)[0].strip() if forwarded else (request.remote_addr or 'unknown')
+    username = str(request.form.get('username') or '').strip().lower()
+    return f'{ip}|{username}'
+
+def _csrf_token():
+    token = session.get('_csrf_token')
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session['_csrf_token'] = token
+    return token
+
+@app.context_processor
+def inject_csrf_token():
+    return {'csrf_token': _csrf_token()}
+
+@app.before_request
+def _apply_request_security():
+    secure_cookie = bool(app.config.get('SESSION_COOKIE_SECURE') or request.is_secure or os.environ.get('FLASK_COOKIE_SECURE', '').strip().lower() in {'1','true','yes','on'})
+    app.config['SESSION_COOKIE_SECURE'] = secure_cookie
+    if request.method in {'POST','PUT','PATCH','DELETE'}:
+        supplied = request.headers.get('X-CSRFToken') or request.form.get('_csrf_token')
+        if session.get('logged_in') and supplied != _csrf_token():
+            return jsonify({'error': 'Invalid CSRF token; reload the page and try again.'}), 403
+        if not session.get('logged_in'):
+            origin = request.headers.get('Origin')
+            if origin:
+                if urlsplit(origin).scheme not in {'http','https'} or origin.rstrip('/') != request.host_url.rstrip('/'):
+                    return jsonify({'error': 'CSRF request origin validation failed.'}), 403
+            if request.endpoint == 'login' and supplied != _csrf_token():
+                return jsonify({'error': 'Invalid CSRF token; reload the page and try again.'}), 403
+
+@app.after_request
+def _security_headers(response):
+    response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    response.headers.setdefault('X-Frame-Options', 'DENY')
+    response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
+    response.headers.setdefault('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+    response.headers.setdefault('Cross-Origin-Opener-Policy', 'same-origin')
+    response.headers.setdefault('Content-Security-Policy', "default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https: ws: wss:")
+    if request.is_secure:
+        response.headers.setdefault('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+    if request.path.startswith('/admin') or request.path.startswith('/api/admin'):
+        response.headers.setdefault('Cache-Control', 'no-store, no-cache, must-revalidate, private')
+    return response
+
 @app.context_processor
 def inject_branding_assets():
     logo_path = APP_HOME / 'data' / 'branding' / 'logo.png'
@@ -106,6 +198,10 @@ DB_ACTIVE_REQUESTS = 0
 DB_RESTORE_IN_PROGRESS = False
 DB_RESTORE_STATUS = {'status': 'idle'}
 DB_RESTORE_CONFIRMATIONS = {}
+UPDATE_CONFIRMATIONS = {}
+UPDATE_CONFIRMATION_TTL_SECONDS = 300
+DB_RESTORE_AUTO_SYNC_ENABLED = None
+DB_RESTORE_CLEANUP_DONE = False
 DB_BACKUP_STATUS_LOCK = threading.Lock()
 DB_BACKUP_STATUS = {'status': 'idle', 'last_path': None, 'last_error': None}
 DB_SCHEDULED_BACKUP_LAST_ATTEMPT = 0.0
@@ -136,6 +232,141 @@ def _release_database_request_tracker(_error=None):
             DB_ACTIVE_REQUESTS = max(0, DB_ACTIVE_REQUESTS - 1)
             DB_RESTORE_CONDITION.notify_all()
 
+
+# === Smart Playback: FFprobe discovery (metadata only; no conversion) ===
+FFPROBE_TIMEOUT_SECONDS = 20
+
+
+def _find_ffprobe() -> str | None:
+    """Find FFprobe in the app bundle; never rely on a machine-wide install."""
+    executable = 'ffprobe.exe' if os.name == 'nt' else 'ffprobe'
+    candidates = [
+        os.environ.get('MARZOUQIFLIX_FFPROBE_PATH'),
+        str(APP_HOME / 'tools' / 'ffmpeg' / 'bin' / executable),
+        str(APP_HOME / 'ffprobe.exe'),
+    ]
+    if getattr(sys, 'frozen', False):
+        bundle_root = Path(sys._MEIPASS)
+        candidates.extend([
+            str(bundle_root / 'tools' / 'ffmpeg' / 'bin' / executable),
+            str(bundle_root / 'ffprobe.exe'),
+        ])
+    for candidate in candidates:
+        if candidate and os.path.isfile(candidate):
+            return candidate
+    return None
+
+
+def _parse_ffprobe_rate(value: str | None) -> float | None:
+    """Convert FFprobe rational frame rates such as 24000/1001 to float."""
+    if not value or value in {'0/0', 'N/A'}:
+        return None
+    try:
+        numerator, denominator = str(value).split('/', 1)
+        denominator_value = float(denominator)
+        if denominator_value == 0:
+            return None
+        return round(float(numerator) / denominator_value, 3)
+    except (TypeError, ValueError, ZeroDivisionError):
+        return None
+
+
+def _probe_playback_metadata(media_path: str, ffprobe_path: str | None = None) -> dict:
+    """Return bounded, sanitized media metadata from FFprobe."""
+    executable = ffprobe_path or _find_ffprobe()
+    if not executable:
+        raise FileNotFoundError('FFprobe is not available.')
+
+    command = [
+        executable, '-v', 'error', '-show_format', '-show_streams',
+        '-of', 'json', '-i', media_path,
+    ]
+    try:
+        completed = subprocess.run(
+            command, shell=False, capture_output=True, text=True,
+            encoding='utf-8', errors='replace',
+            timeout=FFPROBE_TIMEOUT_SECONDS, check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise TimeoutError('FFprobe inspection timed out.') from exc
+    except OSError as exc:
+        raise RuntimeError('FFprobe could not be started.') from exc
+
+    if completed.returncode != 0:
+        raise ValueError('FFprobe could not read this media file.')
+    try:
+        payload = json.loads(completed.stdout or '{}')
+    except (TypeError, ValueError) as exc:
+        raise ValueError('FFprobe returned invalid metadata.') from exc
+
+    fmt = payload.get('format') if isinstance(payload.get('format'), dict) else {}
+    streams = payload.get('streams') if isinstance(payload.get('streams'), list) else []
+    video_streams = [item for item in streams if isinstance(item, dict) and item.get('codec_type') == 'video']
+    audio_streams = [item for item in streams if isinstance(item, dict) and item.get('codec_type') == 'audio']
+    subtitle_streams = [item for item in streams if isinstance(item, dict) and item.get('codec_type') == 'subtitle']
+
+    def track_summary(stream: dict) -> dict:
+        tags = stream.get('tags') if isinstance(stream.get('tags'), dict) else {}
+        return {
+            'index': stream.get('index'),
+            'codec': stream.get('codec_name'),
+            'language': tags.get('language'),
+            'title': tags.get('title'),
+            'channels': stream.get('channels'),
+            'sample_rate': stream.get('sample_rate'),
+        }
+
+    primary_video = video_streams[0] if video_streams else {}
+    duration_seconds = None
+    try:
+        duration_value = float(fmt.get('duration'))
+        if duration_value >= 0 and duration_value < 10**12:
+            duration_seconds = round(duration_value, 3)
+    except (TypeError, ValueError, OverflowError):
+        pass
+
+    return {
+        'format_name': fmt.get('format_name'),
+        'duration_seconds': duration_seconds,
+        'size_bytes': int(fmt['size']) if str(fmt.get('size') or '').isdigit() else None,
+        'video': {
+            'codec': primary_video.get('codec_name'),
+            'width': primary_video.get('width'),
+            'height': primary_video.get('height'),
+            'frame_rate': _parse_ffprobe_rate(primary_video.get('avg_frame_rate') or primary_video.get('r_frame_rate')),
+            'streams': [track_summary(item) for item in video_streams],
+        } if video_streams else None,
+        'audio': [track_summary(item) for item in audio_streams],
+        'subtitles': [track_summary(item) for item in subtitle_streams],
+    }
+
+
+def _classify_smart_playback(metadata: dict) -> str:
+    """Conservative server-side candidate only; browser capability must be checked client-side."""
+    format_names = set(str(metadata.get('format_name') or '').lower().split(','))
+    video = metadata.get('video') or {}
+    video_codec = str(video.get('codec') or '').lower()
+    audio_codecs = {str(item.get('codec') or '').lower() for item in metadata.get('audio', [])}
+    if not video_codec:
+        return 'hls_transcode_candidate'
+
+    mp4_like = bool(format_names & {'mov', 'mp4', 'm4a', '3gp', '3g2', 'mj2'})
+    webm_like = 'webm' in format_names
+    direct_video = (
+        (mp4_like and video_codec == 'h264')
+        or (webm_like and video_codec in {'vp8', 'vp9'})
+    )
+    direct_audio = not audio_codecs or (
+        (mp4_like and audio_codecs <= {'aac', 'mp3'})
+        or (webm_like and audio_codecs <= {'opus', 'vorbis'})
+    )
+    if direct_video and direct_audio:
+        return 'direct_play_candidate'
+    if video_codec in {'h264', 'hevc', 'mpeg4', 'vp8', 'vp9', 'av1'}:
+        return 'hls_remux_candidate'
+    return 'hls_transcode_candidate'
+
+
 # === إعدادات التسجيل ===
 _log_handlers = [RotatingFileHandler(str(APP_HOME / 'logs' / 'app.log'), maxBytes=5 * 1024 * 1024,
                                     backupCount=3, encoding='utf-8')]
@@ -149,7 +380,15 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 # === الإعدادات ===
-SETTINGS_FILE = str(APP_HOME / 'data' / 'settings.json')
+SETTINGS_FILE = str(get_settings_path())
+SETTINGS_LOCK_FILE = SETTINGS_FILE + '.lock'
+SETTINGS_LOCK = threading.RLock()
+
+if os.name == 'nt':
+    import msvcrt  # type: ignore[import-not-found]
+else:
+    msvcrt = None  # type: ignore[assignment]
+
 PUSH_SUBSCRIPTIONS_FILE = str(APP_HOME / 'data' / 'push-subscriptions.json')
 PUSH_SUBSCRIPTIONS_LOCK = threading.RLock()
 INITIAL_ADMIN_USERNAME = os.environ.get('ADMIN_USERNAME', 'admin').strip() or 'admin'
@@ -165,6 +404,162 @@ def get_app_theme_id(settings):
     return theme_id if isinstance(theme_id, str) and theme_id in APP_THEME_CHOICES else 'midnight'
 
 INITIAL_ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD')
+
+_settings_lock_handle = None
+_SETTINGS_LOCK_TIMEOUT = 10.0
+
+
+def acquire_settings_lock():
+    """Acquire a reentrant, cross-process lock guarding settings.json.
+
+    The threading.RLock serializes threads inside this process and supports
+    nested acquisition (reentrant). The msvcrt/fcntl lock serializes separate
+    processes. The OS releases the file lock automatically if a process dies,
+    so no manual cleanup of the lock file is required.
+    """
+    global _settings_lock_handle
+    SETTINGS_LOCK.acquire()
+    lock_dir = os.path.dirname(SETTINGS_LOCK_FILE) or '.'
+    os.makedirs(lock_dir, exist_ok=True)
+    handle = None
+    if msvcrt is not None:
+        handle = open(SETTINGS_LOCK_FILE, 'a+b')
+        deadline = time.monotonic() + _SETTINGS_LOCK_TIMEOUT
+        while True:
+            try:
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                break
+            except OSError:
+                if time.monotonic() >= deadline:
+                    handle.close()
+                    SETTINGS_LOCK.release()
+                    raise RuntimeError(
+                        f'تعذر الحصول على قفل الإعدادات خلال {_SETTINGS_LOCK_TIMEOUT} ثانية (PID={os.getpid()}).'
+                    )
+                time.sleep(0.05)
+    _settings_lock_handle = handle
+
+
+def release_settings_lock():
+    """Release the cross-process and in-process settings locks."""
+    global _settings_lock_handle
+    handle = _settings_lock_handle
+    _settings_lock_handle = None
+    if handle is not None:
+        try:
+            handle.seek(0)
+            if msvcrt is not None:
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+        except OSError:
+            logger.exception('تعذر تحرير قفل ملف الإعدادات (PID=%s).', os.getpid())
+        finally:
+            try:
+                handle.close()
+            except OSError:
+                pass
+    try:
+        SETTINGS_LOCK.release()
+    except RuntimeError:
+        pass
+
+
+# === تحويل الوسائط إلى HLS (لدعم الصيغ غير المدعومة أصلاً في المتصفح) ===
+HLS_CONVERT_ROOT = APP_HOME / 'data' / 'hls_convert'
+HLS_CONVERT_ROOT.mkdir(parents=True, exist_ok=True)
+
+_CONVERSION_JOBS: dict[str, dict] = {}
+_CONVERSION_JOBS_LOCK = threading.RLock()
+_CONVERSION_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix='hls-convert')
+
+
+def _find_ffmpeg() -> str | None:
+    executable = 'ffmpeg.exe' if os.name == 'nt' else 'ffmpeg'
+    candidates = [
+        os.environ.get('MARZOUQIFLIX_FFMPEG_PATH'),
+        str(APP_HOME / 'tools' / 'ffmpeg' / 'bin' / executable),
+        str(APP_HOME / 'ffmpeg.exe'),
+    ]
+    if getattr(sys, 'frozen', False):
+        candidates.insert(0, str(Path(sys._MEIPASS) / 'tools' / 'ffmpeg' / 'bin' / executable))
+        candidates.append(str(Path(sys._MEIPASS) / 'ffmpeg.exe'))
+    for c in candidates:
+        if c and os.path.isfile(c):
+            return c
+    return None
+
+
+def _ffmpeg_available() -> bool:
+    return _find_ffmpeg() is not None and _find_ffprobe() is not None
+
+
+def _conversion_job_payload(job_id: str) -> dict:
+    with _CONVERSION_JOBS_LOCK:
+        job = _CONVERSION_JOBS.get(job_id)
+        if not job:
+            return {'status': 'unavailable', 'job_id': job_id}
+        return {
+            'status': job['status'],
+            'job_id': job_id,
+            'content_id': job['content_id'],
+            'error': job.get('error'),
+            'manifest_url': job.get('manifest_url'),
+            'started_at': job.get('started_at'),
+            'updated_at': job.get('updated_at'),
+            'progress': job.get('progress'),
+            'completion': job.get('completion'),
+        }
+
+
+def _run_hls_conversion(job_id: str, content_id: int) -> None:
+    cancel_event = None
+    try:
+        from tools.transcode_hls import TranscodeError, transcode
+        with _CONVERSION_JOBS_LOCK:
+            job = _CONVERSION_JOBS.get(job_id)
+            if not job:
+                return
+            cancel_event = job['cancel_event']
+            job['status'] = 'running'
+            job['updated_at'] = datetime.now(timezone.utc).isoformat()
+        if cancel_event.is_set():
+            raise TranscodeError('Conversion canceled')
+        result = transcode(content_id, str(DB_PATH), cancel_event)
+        with _CONVERSION_JOBS_LOCK:
+            job = _CONVERSION_JOBS[job_id]
+            job['status'] = 'ready'
+            job['manifest_url'] = result.get('manifest_url')
+            job['done'] = True
+            job['done_at'] = datetime.now(timezone.utc).isoformat()
+            job['updated_at'] = job['done_at']
+    except (Exception, BaseException) as exc:
+        if isinstance(exc, BaseException) and not isinstance(exc, Exception):
+            raise
+        canceled = bool(cancel_event and cancel_event.is_set())
+        with _CONVERSION_JOBS_LOCK:
+            job = _CONVERSION_JOBS[job_id]
+            job['status'] = 'canceled' if canceled else 'failed'
+            job['error'] = None if canceled else str(exc)
+            job['done'] = True
+            job['done_at'] = datetime.now(timezone.utc).isoformat()
+            job['updated_at'] = job['done_at']
+        if not canceled:
+            log_error(APP_HOME / 'logs', 'hls_convert', exc)
+
+
+def _cleanup_old_conversions(max_age_hours: int = 6):
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=max_age_hours)
+    with _CONVERSION_JOBS_LOCK:
+        for job_id in list(_CONVERSION_JOBS.keys()):
+            job = _CONVERSION_JOBS[job_id]
+            if job.get('done') and job.get('done_at'):
+                try:
+                    done_dt = datetime.fromisoformat(job['done_at'])
+                except Exception:
+                    continue
+                if done_dt < cutoff:
+                    _CONVERSION_JOBS.pop(job_id, None)
+
 
 def _create_initial_settings():
     (APP_HOME / 'data').mkdir(parents=True, exist_ok=True)
@@ -191,32 +586,86 @@ def _create_initial_settings():
         'database_backup_keep_count': 30,
         'database_backup_on_new_content': True,
     }
-    save_settings(initial)
+    # يُفترض أنناalready نحمل القفل عند استدعاء هذه الدالة من _read_settings_file_locked.
+    _write_settings_locked(initial)
     return initial
 
 
-def load_settings():
+def _read_settings_file_locked():
     if not os.path.exists(SETTINGS_FILE):
         return _create_initial_settings()
-    try:
-        with open(SETTINGS_FILE, 'r', encoding='utf-8-sig') as f:
-            settings = json.load(f)
-        if not isinstance(settings, dict):
-            raise ValueError('The settings JSON root must be an object.')
-        return settings
-    except (json.JSONDecodeError, UnicodeError, ValueError) as exc:
-        backup_path = f"{SETTINGS_FILE}.corrupt-{datetime.now().strftime('%Y%m%d-%H%M%S-%f')}"
+    last_exc = None
+    for attempt in range(2):
         try:
-            os.replace(SETTINGS_FILE, backup_path)
-        except OSError:
-            logger.exception('تعذر حفظ نسخة احتياطية من ملف الإعدادات التالف: %s', SETTINGS_FILE)
-            raise RuntimeError(f'تعذر قراءة {SETTINGS_FILE} أو حفظ نسخة احتياطية منه.') from exc
-        logger.error('تم حفظ ملف الإعدادات غير الصالح في %s ثم إنشاء إعدادات جديدة.', backup_path)
-        return _create_initial_settings()
+            with open(SETTINGS_FILE, 'r', encoding='utf-8-sig') as f:
+                settings = json.load(f)
+            if not isinstance(settings, dict):
+                raise ValueError('The settings JSON root must be an object.')
+            return settings
+        except (json.JSONDecodeError, UnicodeError, ValueError) as exc:
+            last_exc = exc
+            logger.error(
+                'محاولة %s لقراءة %s فشلت (PID=%s، Thread=%s): %s',
+                attempt + 1, SETTINGS_FILE, os.getpid(), threading.get_ident(), exc,
+            )
+            if attempt == 0:
+                time.sleep(0.1)
+                continue
+    # فشل القراءة بشكل مؤكد بعد إعادة المحاولة: لا ننقل الملف إلى .corrupt
+    # ولا نستبدله بإعدادات افتراضية حتى لا نفقد بيانات المستخدم.
+    logger.critical(
+        'تعذر قراءة ملف الإعدادات %s بعد إعادة المحاولة (PID=%s، Thread=%s). '
+        'لن يتم استبدال الملف تلقائياً للحفاظ على البيانات.',
+        SETTINGS_FILE, os.getpid(), threading.get_ident(),
+    )
+    raise RuntimeError(
+        f'تعذر قراءة {SETTINGS_FILE}؛ الملف محفوظ كما هو ولم يُستبدل.'
+    ) from last_exc
+
+
+def load_settings():
+    acquire_settings_lock()
+    try:
+        return _read_settings_file_locked()
+    finally:
+        release_settings_lock()
 
 
 def save_settings(s):
-    settings_dir = os.path.dirname(SETTINGS_FILE) or 'data'
+    if not isinstance(s, dict):
+        raise TypeError('Settings must be a JSON object')
+    acquire_settings_lock()
+    try:
+        if os.path.exists(SETTINGS_FILE):
+            merged = _read_settings_file_locked()
+        else:
+            merged = {}
+        merged.update(s)
+        _write_settings_locked(merged)
+        return dict(merged)
+    finally:
+        release_settings_lock()
+
+
+def update_settings(updates=None, remove_keys=None):
+    """Atomically merge updates and removals while preserving unknown/custom keys."""
+    updates = updates if isinstance(updates, dict) else {}
+    removals = set(remove_keys or ())
+    acquire_settings_lock()
+    try:
+        merged = _read_settings_file_locked()
+        merged.update(updates)
+        for key in removals:
+            merged.pop(key, None)
+        _write_settings_locked(merged)
+        return dict(merged)
+    finally:
+        release_settings_lock()
+
+
+def _write_settings_locked(s):
+    """يُفترض أن يُستدعى فقط من داخل acquire_settings_lock()."""
+    settings_dir = os.path.dirname(SETTINGS_FILE) or str(APP_HOME / 'data')
     os.makedirs(settings_dir, exist_ok=True)
     temporary_path = f'{SETTINGS_FILE}.{os.getpid()}.{threading.get_ident()}.tmp'
     try:
@@ -238,6 +687,7 @@ def save_settings(s):
             pass
 
 
+
 LIVE_DEFAULT_CHANNELS = [{
     'id': 1,
     'title': 'قناة المسيرة',
@@ -245,7 +695,7 @@ LIVE_DEFAULT_CHANNELS = [{
     'logo': '',
     'url': 'https://live.cdnbridge.tv/Almasirah/Almasirah_all/playlist.m3u8',
 }]
-YEMEN_TZ = timezone(timedelta(hours=3), 'Asia/Aden')
+# Uses datetime.now().astimezone(); no fixed timezone or IANA database is required.
 FOOTBALL_DATA_URL = os.environ.get('FOOTBALL_DATA_API_URL', 'https://api.football-data.org/v4/matches').strip()
 FOOTBALL_DATA_BASE_URL = re.sub(r'/matches/?$', '', FOOTBALL_DATA_URL).rstrip('/')
 FOOTBALLDATA_IO_BASE_URL = 'https://footballdata.io/api/v1'
@@ -421,7 +871,7 @@ def _rsssf_parse_worldcup_text(text, competition='مباراة', season=''):
     current_round = ''
     records = []
     date_line = re.compile(r'^(\d{2}/\d{2}/\d{4}),\s*(.*)$')
-    team_line = re.compile(r'^\s*([A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9 .&\'()\-]+?)\s+(\d+)(?:\s|$)')
+    team_line = re.compile(r'^\s*([A-Za-zÃ€-Ã¿0-9][A-Za-zÃ€-Ã¿0-9 .&\'()\-]+?)\s+(\d+)(?:\s|$)')
     i = 0
     while i < len(lines):
         line = ' '.join(lines[i].strip().split())
@@ -621,7 +1071,7 @@ def _rsssf_load_archive_data(force=False):
         elif row.get('type') == 'table' and row.get('team'):
             filtered.append(row)
 
-    payload = {'records': filtered, 'updated_at': datetime.now(YEMEN_TZ).isoformat(), 'cached_at': time.time()}
+    payload = {'records': filtered, 'updated_at': datetime.now().astimezone().isoformat(), 'cached_at': time.time()}
     os.makedirs(os.path.dirname(archive_path), exist_ok=True)
     with open(archive_path, 'w', encoding='utf-8') as handle:
         json.dump(payload, handle, ensure_ascii=False, indent=2)
@@ -1067,7 +1517,7 @@ def _footballdata_io_normalize_match(raw, league_fallback=None):
                 match_dt = match_dt.replace(tzinfo=timezone.utc)
         except ValueError:
             return None
-    local_dt = match_dt.astimezone(YEMEN_TZ)
+    local_dt = match_dt.astimezone()
     home_team = raw.get('home_team') if isinstance(raw.get('home_team'), dict) else {}
     away_team = raw.get('away_team') if isinstance(raw.get('away_team'), dict) else {}
     league = raw.get('league') if isinstance(raw.get('league'), dict) else {}
@@ -1103,7 +1553,7 @@ def _footballdata_io_normalize_match(raw, league_fallback=None):
 def _footballdata_io_matches(settings=None, force=False):
     if not footballdata_io_key(settings):
         return None
-    today = datetime.now(YEMEN_TZ).date()
+    today = datetime.now().astimezone().date()
     params = {'from': today.isoformat(), 'to': (today + timedelta(days=14)).isoformat(), 'limit': 100}
     payload, status = _footballdata_io_request(
         'fixtures/upcoming', params, settings=settings, force=force, ttl=_FOOTBALLDATA_IO_FIXTURE_TTL
@@ -1123,7 +1573,7 @@ def _footballdata_io_matches(settings=None, force=False):
             matches.sort(key=lambda item: (item.get('day') or '', item.get('utcDate') or ''))
             _FOOTBALLDATA_IO_MATCH_CACHE.update({
                 'at': time.monotonic(), 'matches': matches,
-                'updated_at': datetime.now(YEMEN_TZ).isoformat(), 'last_error': None,
+                'updated_at': datetime.now().astimezone().isoformat(), 'last_error': None,
             })
             return list(matches)
         _FOOTBALLDATA_IO_MATCH_CACHE['last_error'] = (payload.get('error') or {}).get('message', 'تعذر جلب بيانات Footballdata.io.')
@@ -1258,7 +1708,7 @@ def _soccer_event_to_live_match(event, league):
             stamp = datetime.fromisoformat(date_text.replace('Z', '+00:00'))
             if stamp.tzinfo is None:
                 stamp = stamp.replace(tzinfo=timezone.utc)
-            stamp = stamp.astimezone(YEMEN_TZ)
+            stamp = stamp.astimezone()
         except (ValueError, TypeError):
             stamp = None
     status_data = competition.get('status') if isinstance(competition.get('status'), dict) else event.get('status', {})
@@ -1318,7 +1768,7 @@ def _soccer_fixtures_payload(slug, params, force=False):
     result = dict(payload)
     result['matches'] = matches
     result['source'] = 'worldcup26'
-    result['fetched_at'] = datetime.now(YEMEN_TZ).isoformat()
+    result['fetched_at'] = datetime.now().astimezone().isoformat()
     return result, 200
 
 def _match_quality(match):
@@ -1385,7 +1835,7 @@ def _football_matches(settings):
         cached = _FOOTBALL_CACHE.get('matches') or []
         if cached and now - _FOOTBALL_CACHE.get('at', 0.0) < 30:
             return list(cached)
-        today = datetime.now(YEMEN_TZ).date()
+        today = datetime.now().astimezone().date()
         start_date = today - timedelta(days=7)
         end_date = today + timedelta(days=14)
         windows = []
@@ -1409,7 +1859,7 @@ def _football_matches(settings):
             except HTTPError as error:
                 body = ''
                 try:
-                    body = error.read(1200).decode('utf-8', errors='replace').replace('\n', ' ')
+                    body = error.read(1200).decode('utf-8', errors='replace').replace('\r\n', ' ')
                 except Exception:
                     pass
                 logger.error(
@@ -1463,9 +1913,9 @@ def _football_matches(settings):
                     continue
                 try:
                     utc = datetime.fromisoformat(str(match.get('utcDate') or '').replace('Z', '+00:00'))
-                    local = utc.astimezone(YEMEN_TZ)
+                    local = utc.astimezone()
                 except (TypeError, ValueError):
-                    local = datetime.now(YEMEN_TZ)
+                    local = datetime.now().astimezone()
                 score = match.get('score') if isinstance(match.get('score'), dict) else {}
                 goals = score.get('fullTime') if isinstance(score.get('fullTime'), dict) else (score.get('halfTime') if isinstance(score.get('halfTime'), dict) else {})
                 home_score, away_score = goals.get('home'), goals.get('away')
@@ -1505,7 +1955,7 @@ def _football_matches(settings):
             return None
         output = list(seen.values())
         output.sort(key=lambda item: (str(item.get('day') or ''), str(item.get('utcDate') or item.get('kickoff') or ''), str(item.get('league') or '')))
-        refreshed_at = datetime.now(YEMEN_TZ).isoformat()
+        refreshed_at = datetime.now().astimezone().isoformat()
         _FOOTBALL_CACHE.update({'at': now, 'matches': output, 'updated_at': refreshed_at, 'last_error': None})
         return list(output)
 
@@ -1522,7 +1972,7 @@ def _openfootball_matches():
         if now - cached['at'] < _OPENFOOTBALL_TTL:
             return list(cached['matches'])
 
-        today = datetime.now(YEMEN_TZ).date()
+        today = datetime.now().astimezone().date()
         season = f"{today.year}-{str(today.year + 1)[-2:]}"
         output = []
         seen = set()
@@ -1591,7 +2041,7 @@ def _openfootball_matches():
                 })
 
         output.sort(key=lambda item: (item['day'], item['league'], item['home']))
-        refreshed_at = datetime.now(YEMEN_TZ).isoformat()
+        refreshed_at = datetime.now().astimezone().isoformat()
         _OPENFOOTBALL_CACHE.update({'at': now, 'matches': output, 'updated_at': refreshed_at})
         return list(output)
 
@@ -1635,7 +2085,7 @@ def _api_football_league_id(country, season, api_key):
     expected_names = {
         'Egypt': ('egyptian premier league', 'premier league', 'egypt premier league'),
         'Saudi Arabia': ('saudi pro league', 'saudi professional league', 'roshn saudi league'),
-        'Spain': ('la liga', 'primera division', 'primera división'),
+        'Spain': ('la liga', 'primera division', 'primera divisiÃ³n'),
     }
     candidates = expected_names.get(country, ())
     for item in rows:
@@ -1681,7 +2131,7 @@ def _api_football_matches(settings):
     api_key = api_football_key(settings)
     if not api_key:
         return None
-    current_date = datetime.now(YEMEN_TZ).date()
+    current_date = datetime.now().astimezone().date()
     season = current_date.year if current_date.month >= 8 else current_date.year - 1
     now = time.monotonic()
     with _API_FOOTBALL_CACHE_LOCK:
@@ -1716,7 +2166,7 @@ def _api_football_matches(settings):
             for country, league_id in league_ids.items():
                 try:
                     raw_by_country[country] = _api_football_request(
-                        'fixtures', {'league': league_id, 'season': season, 'timezone': 'Asia/Aden'}, api_key
+                        'fixtures', {'league': league_id, 'season': season}, api_key
                     )
                 except Exception as error:
                     logger.exception('API-Football fixtures fetch failed for %s league_id=%s season=%s', country, league_id, season)
@@ -1751,7 +2201,7 @@ def _api_football_matches(settings):
                         continue
                     try:
                         fixture_id = int(fixture.get('id'))
-                        kickoff = datetime.fromisoformat(str(fixture.get('date') or '').replace('Z', '+00:00')).astimezone(YEMEN_TZ)
+                        kickoff = datetime.fromisoformat(str(fixture.get('date') or '').replace('Z', '+00:00')).astimezone()
                     except (TypeError, ValueError):
                         continue
                     home_name = str(home.get('name') or '').strip()
@@ -1785,7 +2235,7 @@ def _api_football_matches(settings):
                     seen[identity] = _merge_match_items(seen.get(identity), item)
             output = list(seen.values())
             output.sort(key=lambda item: (str(item.get('day') or ''), str(item.get('utcDate') or item.get('kickoff') or ''), str(item.get('league') or '')))
-            refreshed_at = datetime.now(YEMEN_TZ).isoformat()
+            refreshed_at = datetime.now().astimezone().isoformat()
             _API_FOOTBALL_CACHE.update({
                 'at': time.monotonic(), 'matches': output, 'updated_at': refreshed_at, 'season': season, 'last_error': None,
             })
@@ -1873,7 +2323,7 @@ def _build_live_matches_payload(settings, force=False):
         'local': {'status': 'ok' if manual else 'not-configured', 'updated_at': None, 'error': None, 'match_count': len(manual)},
     }
     timestamps = [value['updated_at'] for value in source_status.values() if value.get('updated_at')]
-    updated_at = max(timestamps) if timestamps else datetime.now(YEMEN_TZ).isoformat()
+    updated_at = max(timestamps) if timestamps else datetime.now().astimezone().isoformat()
 
     return {
         'matches': combined,
@@ -1913,7 +2363,7 @@ def get_football_table(kind, competition_code, settings):
                 payload = json.loads(response.read().decode('utf-8'))
         except HTTPError as error:
             try:
-                body = error.read(1200).decode('utf-8', errors='replace').replace('\n', ' ')
+                body = error.read(1200).decode('utf-8', errors='replace').replace('\r\n', ' ')
             except Exception:
                 body = ''
             logger.error('Football-Data %s HTTP error: status=%s reason=%s url=%s body=%s',
@@ -1971,7 +2421,7 @@ def get_football_table(kind, competition_code, settings):
         result = {
             'kind': kind, 'competition': FOOTBALL_COMPETITIONS[competition_code],
             'competition_code': competition_code, 'season': season_label,
-            'rows': rows, 'updated_at': datetime.now(YEMEN_TZ).isoformat(),
+            'rows': rows, 'updated_at': datetime.now().astimezone().isoformat(),
         }
         _FOOTBALL_TABLE_CACHE[cache_key] = {'at': now, 'data': result}
         return result
@@ -2199,13 +2649,18 @@ def tmdb_configuration():
     return {'configured': bool(api_key or bearer), 'source': source}
 
 # === المسارات ===
-DB_PATH = os.environ.get('MARZOUQIFLIX_DB_PATH', str(APP_HOME / 'data' / 'library.db'))
+DB_PATH = str(get_database_path())
+try:
+    recover_unfinished_restore(DB_PATH)
+except sqlite3.DatabaseError as restore_error:
+    logger = logging.getLogger(__name__) if 'logging' in globals() else None
+    raise RuntimeError(f"CRITICAL: unfinished database restore recovery failed: {restore_error}") from restore_error
 MEDIA_FOLDER = str(APP_HOME / 'media')
 POSTERS_FOLDER = str(APP_HOME / 'posters')
 CATEGORIES_FILE = str(APP_HOME / 'data' / 'categories.json')
 CONTENT_TYPES_FILE = str(APP_HOME / 'data' / 'content_types.json')
 
-os.makedirs('data', exist_ok=True)
+(APP_HOME / 'data').mkdir(parents=True, exist_ok=True)
 os.makedirs(os.path.dirname(os.path.abspath(DB_PATH)), exist_ok=True)
 os.makedirs(MEDIA_FOLDER, exist_ok=True)
 os.makedirs(POSTERS_FOLDER, exist_ok=True)
@@ -2228,7 +2683,7 @@ def init_data_files():
             {"id": 10, "name": "أنمي عربي", "parent_id": 3},
             {"id": 11, "name": "أنمي ياباني", "parent_id": 3}
         ]
-        os.makedirs('data', exist_ok=True)
+        (APP_HOME / 'data').mkdir(parents=True, exist_ok=True)
         with open(CATEGORIES_FILE, 'w', encoding='utf-8') as f:
             json.dump(default_categories, f, ensure_ascii=False, indent=2)
 
@@ -2311,14 +2766,17 @@ def _ensure_builtin_media_sections():
 _ensure_builtin_media_sections()
 
 # === قاعدة البيانات ===
+@contextmanager
 def get_db_connection():
-    # WAL + busy timeout: allow concurrent readers during writes and wait for
-    # locks instead of failing immediately with "database is locked".
+    """Open a SQLite connection and always close it when the caller exits."""
     conn = sqlite3.connect(DB_PATH, timeout=30)
-    conn.row_factory = sqlite3.Row
-    conn.execute('PRAGMA busy_timeout=30000')
-    conn.execute('PRAGMA journal_mode=WAL')
-    return conn
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute('PRAGMA busy_timeout=30000')
+        conn.execute('PRAGMA journal_mode=WAL')
+        yield conn
+    finally:
+        conn.close()
 
 def init_database():
     """تهيئة قاعدة البيانات مع جميع الجداول المطلوبة"""
@@ -2581,7 +3039,7 @@ def _maybe_run_scheduled_database_backup():
     with DB_RESTORE_CONDITION:
         if DB_RESTORE_IN_PROGRESS:
             return
-    backup_dir = os.path.join(os.path.dirname(os.path.abspath(DB_PATH)), 'backups')
+    backup_dir = str(get_backup_directory(DB_PATH))
     scheduled = glob.glob(os.path.join(backup_dir, 'library-auto-scheduled-*.sqlite3'))
     latest_mtime = max((os.path.getmtime(path) for path in scheduled), default=0)
     now = time.time()
@@ -2643,6 +3101,9 @@ def _auto_sync_loop() -> None:
         if AUTO_SYNC_STOP.wait(max(0, next_run - time.monotonic())):
             return
         try:
+            with DB_RESTORE_CONDITION:
+                if DB_RESTORE_IN_PROGRESS:
+                    continue
             if load_settings().get('auto_sync_enabled', True) is True:
                 with get_db_connection() as conn:
                     libraries = conn.execute('SELECT id FROM libraries WHERE enabled=1 ORDER BY id').fetchall()
@@ -2664,12 +3125,15 @@ def _auto_sync_loop() -> None:
 
 
 def start_auto_sync_scheduler() -> None:
-    """Start one in-process scheduler; it checks all enabled libraries every minute."""
+    """Start at most one in-process scheduler, never while restore is active."""
     global AUTO_SYNC_THREAD
+    with DB_RESTORE_CONDITION:
+        if DB_RESTORE_IN_PROGRESS:
+            return
+    AUTO_SYNC_STOP.clear()
     with AUTO_SYNC_START_LOCK:
         if AUTO_SYNC_THREAD and AUTO_SYNC_THREAD.is_alive():
             return
-        AUTO_SYNC_STOP.clear()
         AUTO_SYNC_THREAD = threading.Thread(target=_auto_sync_loop, name='library-auto-sync', daemon=True)
         AUTO_SYNC_THREAD.start()
 
@@ -2688,6 +3152,20 @@ def stop_auto_sync_scheduler(timeout: float = 45.0) -> bool:
             if AUTO_SYNC_THREAD is thread:
                 AUTO_SYNC_THREAD = None
     return stopped
+
+
+def _cleanup_restore_and_resume_auto_sync() -> None:
+    """One idempotent restore cleanup path; never start auto-sync while restore is active."""
+    global DB_RESTORE_IN_PROGRESS, DB_RESTORE_CLEANUP_DONE, DB_RESTORE_AUTO_SYNC_ENABLED
+    with DB_RESTORE_CONDITION:
+        if DB_RESTORE_CLEANUP_DONE:
+            return
+        DB_RESTORE_CLEANUP_DONE = True
+        DB_RESTORE_IN_PROGRESS = False
+        DB_RESTORE_CONDITION.notify_all()
+        should_resume = DB_RESTORE_AUTO_SYNC_ENABLED is True
+    if should_resume:
+        start_auto_sync_scheduler()
 
 
 # === دوال مساعدة ===
@@ -2713,12 +3191,27 @@ def _safe_legacy_asset(value, folder, route):
     raw = str(value or '').strip()
     if not raw:
         return None
+    windows_absolute = bool(re.match(r'^[A-Za-z]:[\\/]', raw)) or raw.startswith('\\\\')
     try:
         parsed = urlsplit(raw)
     except ValueError:
         return None
-    if parsed.scheme:
+    if parsed.scheme and not windows_absolute:
         return raw if parsed.scheme.lower() in {'http', 'https'} and parsed.netloc else None
+    if route == '/posters/' and raw.startswith('/static/'):
+        static_url = urlsplit(raw)
+        decoded_path = unquote(static_url.path).replace('\\', '/')
+        if not decoded_path.startswith('/static/') or '\x00' in decoded_path:
+            return None
+        parts = [part for part in decoded_path[len('/static/'):].split('/') if part]
+        if not parts or any(part in {'.', '..'} for part in parts):
+            return None
+        safe_path = '/static/' + quote('/'.join(parts), safe='/')
+        if static_url.query:
+            safe_path += '?' + static_url.query
+        if static_url.fragment:
+            safe_path += '#' + static_url.fragment
+        return safe_path
     root = os.path.realpath(folder)
     if raw.startswith(route):
         raw = raw[len(route):]
@@ -2736,6 +3229,105 @@ def _safe_legacy_asset(value, folder, route):
         return None
     relative = os.path.relpath(candidate, root).replace(os.sep, '/')
     return route + quote(relative, safe='/')
+
+
+def _catalog_filter_terms(column_prefix='content_items'):
+    """Build validated, parameterized filters shared by the catalog APIs."""
+    prefix = f'{column_prefix}.' if column_prefix else ''
+    clauses = []
+    params = []
+
+    content_type = str(request.args.get('type') or '').strip()
+    if content_type:
+        if len(content_type) > 80:
+            return [], [], 'قيمة النوع طويلة أكثر من اللازم.'
+        clauses.append(f'{prefix}type = ?')
+        params.append(content_type)
+
+    age_rating = str(request.args.get('age_rating') or '').strip()
+    if age_rating:
+        if len(age_rating) > 32:
+            return [], [], 'قيمة الفئة العمرية غير صالحة.'
+        clauses.append(f'{prefix}age_rating = ?')
+        params.append(age_rating)
+
+    genre = str(request.args.get('genre') or '').strip()
+    if genre:
+        if len(genre) > 80:
+            return [], [], 'قيمة التصنيف طويلة أكثر من اللازم.'
+        escaped_genre = genre.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+        clauses.append(f"COALESCE({prefix}genres_json, '') LIKE ? ESCAPE '\\'")
+        params.append(f'%"{escaped_genre}"%')
+
+    search_query = str(request.args.get('q') or '').strip()
+    if search_query:
+        if len(search_query) > 200:
+            return [], [], 'نص البحث طويل أكثر من اللازم.'
+        escaped_query = search_query.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+        pattern = f'%{escaped_query}%'
+        search_columns = ('title', 'series_title', 'episode_title', 'original_title', 'cast_json', 'crew_json')
+        search_expression = " || ' ' || ".join(f"COALESCE({prefix}{column}, '')" for column in search_columns)
+        clauses.append(f"({search_expression}) LIKE ? ESCAPE '\\'")
+        params.append(pattern)
+
+    def parse_integer(name, maximum):
+        raw = str(request.args.get(name) or '').strip()
+        if not raw:
+            return None, None
+        if not re.fullmatch(r'\d{1,4}', raw):
+            return None, f'قيمة {name} يجب أن تكون عددًا صحيحًا.'
+        value = int(raw)
+        if value > maximum:
+            return None, f'قيمة {name} خارج النطاق المسموح.'
+        return value, None
+
+    year_from, error = parse_integer('year_from', 9999)
+    if error:
+        return [], [], error
+    year_to, error = parse_integer('year_to', 9999)
+    if error:
+        return [], [], error
+    if year_from is not None and year_to is not None and year_from > year_to:
+        return [], [], 'سنة البداية يجب ألا تتجاوز سنة النهاية.'
+    year_expression = f"CAST(NULLIF(TRIM(CAST({prefix}year AS TEXT)), '') AS INTEGER)"
+    if year_from is not None:
+        clauses.append(f'{year_expression} >= ?')
+        params.append(year_from)
+    if year_to is not None:
+        clauses.append(f'{year_expression} <= ?')
+        params.append(year_to)
+
+    def parse_rating(name):
+        raw = str(request.args.get(name) or '').strip()
+        if not raw:
+            return None, None
+        if not re.fullmatch(r'(?:\d+(?:\.\d*)?|\.\d+)', raw):
+            return None, f'قيمة {name} يجب أن تكون رقمًا بين 0 و10.'
+        value = float(raw)
+        if not math.isfinite(value) or not 0 <= value <= 10:
+            return None, f'قيمة {name} يجب أن تكون رقمًا بين 0 و10.'
+        return value, None
+
+    min_rating, error = parse_rating('min_rating')
+    if error:
+        return [], [], error
+    max_rating, error = parse_rating('max_rating')
+    if error:
+        return [], [], error
+    if min_rating is not None and max_rating is not None and min_rating > max_rating:
+        return [], [], 'الحد الأدنى للتقييم يجب ألا يتجاوز الحد الأعلى.'
+    rating_expression = (
+        f'COALESCE({prefix}tmdb_rating, '
+        f'CAST({prefix}ratings_sum AS REAL) / NULLIF({prefix}ratings_count, 0))'
+    )
+    if min_rating is not None:
+        clauses.append(f'{rating_expression} >= ?')
+        params.append(min_rating)
+    if max_rating is not None:
+        clauses.append(f'{rating_expression} <= ?')
+        params.append(max_rating)
+
+    return clauses, params, None
 
 
 def _json_list(value):
@@ -3244,16 +3836,15 @@ def get_content():
     try:
         subcategory_id = request.args.get('subcategory_id', type=int)
         category_id = request.args.get('category_id', type=int)
-        content_type = request.args.get('type')
         country = request.args.get('country')
         country_group = str(request.args.get('country_group') or '').strip().lower()
-        age_rating = str(request.args.get('age_rating') or '').strip()
-        genre = str(request.args.get('genre') or '').strip()
-        search_query = str(request.args.get('q') or '').strip()
         sort_by = request.args.get('sort_by', 'latest')
         limit = request.args.get('limit', 50, type=int)
         paginate = request.args.get('paginate', '0').lower() in {'1', 'true', 'yes'}
         page = max(1, request.args.get('page', 1, type=int) or 1)
+        catalog_terms, catalog_params, filter_error = _catalog_filter_terms()
+        if filter_error:
+            return jsonify({'error': filter_error}), 400
 
         where_clause = " WHERE 1=1"
         params = []
@@ -3270,11 +3861,6 @@ def get_content():
             placeholders = ','.join(['?'] * len(target_ids))
             where_clause += f" AND content_items.subcategory_id IN ({placeholders})"
             params.extend(target_ids)
-
-        # التصفية حسب النوع
-        if content_type:
-            where_clause += " AND type = ?"
-            params.append(content_type)
 
         # التصفية حسب البلد
         if country:
@@ -3323,16 +3909,9 @@ def get_content():
                     exclusion_parts.append(f'{normalized_country} LIKE ?')
                     params.append(f'%,{normalized_token},%')
                 where_clause += ' AND NOT (' + ' OR '.join(exclusion_parts) + ')'
-        if age_rating:
-            where_clause += " AND age_rating = ?"
-            params.append(age_rating)
-        if genre:
-            where_clause += " AND genres_json LIKE ?"
-            params.append(f'%"{genre}"%')
-        if search_query:
-            pattern = f"%{search_query}%"
-            where_clause += " AND (title LIKE ? OR series_title LIKE ? OR original_title LIKE ? OR cast_json LIKE ? OR crew_json LIKE ?)"
-            params.extend([pattern] * 5)
+        for catalog_term, catalog_value in zip(catalog_terms, catalog_params):
+            where_clause += ' AND ' + catalog_term
+            params.append(catalog_value)
 
         # الترتيب
         order_by = {
@@ -3354,7 +3933,7 @@ def get_content():
                             MAX(COALESCE(added_at,uploaded_at)) OVER (PARTITION BY {group_expr}) AS group_latest,
                             MAX(COALESCE(views,0)) OVER (PARTITION BY {group_expr}) AS group_views,
                             MAX(COALESCE(likes,0)) OVER (PARTITION BY {group_expr}) AS group_likes,
-                            MAX(CASE WHEN COALESCE(ratings_count,0)>0 THEN ratings_sum/ratings_count END) OVER (PARTITION BY {group_expr}) AS group_rating,
+                            MAX(COALESCE(tmdb_rating, CAST(ratings_sum AS REAL) / NULLIF(ratings_count,0))) OVER (PARTITION BY {group_expr}) AS group_rating,
                             ROW_NUMBER() OVER (
                                 PARTITION BY {group_expr}
                                 ORDER BY CASE WHEN COALESCE(series_key,'')<>'' THEN COALESCE(season_number,999) ELSE 0 END ASC,
@@ -4131,22 +4710,36 @@ def get_actor_library_credits():
 
 def _series_group_rows(conn, where_clause="", params=(), limit=200, sort_by="latest"):
     """Return one representative episode row per detected series."""
-    order = "series_views DESC, id DESC" if sort_by == "most_viewed" else ("series_title COLLATE NOCASE ASC, id ASC" if sort_by == "title" else "series_latest_at DESC, id DESC")
+    order = {
+        'top_rated': 'series_rating DESC, series_latest_at DESC, id DESC',
+        'most_viewed': 'series_views DESC, series_latest_at DESC, id DESC',
+        'most_liked': 'series_likes DESC, series_latest_at DESC, id DESC',
+        'title': 'COALESCE(series_title, title) COLLATE NOCASE ASC, id ASC',
+    }.get(sort_by, 'series_latest_at DESC, id DESC')
     limit_value = max(1, min(int(limit or 200), 500)) if limit else None
     limit_clause = " LIMIT ?" if limit_value is not None else ""
-    query = f"""SELECT * FROM (
+    query = f"""WITH matching_series AS (
+                   SELECT DISTINCT series_key
+                   FROM content_items
+                   WHERE series_key IS NOT NULL AND series_key <> '' {where_clause}
+               ), grouped_rows AS (
                    SELECT content_items.*,
                           COUNT(*) OVER (PARTITION BY series_key) AS episode_count,
                           MAX(COALESCE(added_at, uploaded_at)) OVER (PARTITION BY series_key) AS series_latest_at,
                           MAX(COALESCE(views, 0)) OVER (PARTITION BY series_key) AS series_views,
+                          MAX(COALESCE(likes, 0)) OVER (PARTITION BY series_key) AS series_likes,
+                          MAX(COALESCE(tmdb_rating, CAST(ratings_sum AS REAL) / NULLIF(ratings_count, 0)))
+                              OVER (PARTITION BY series_key) AS series_rating,
                           ROW_NUMBER() OVER (
                               PARTITION BY series_key
                               ORDER BY COALESCE(season_number, 999) ASC,
                                        COALESCE(episode_number, 99999) ASC, id ASC
                           ) AS series_row
                    FROM content_items
-                   WHERE series_key IS NOT NULL AND series_key <> '' {where_clause}
-               ) WHERE series_row=1 ORDER BY {order}{limit_clause}"""
+                   WHERE series_key IN (SELECT series_key FROM matching_series)
+               )
+               SELECT * FROM grouped_rows
+               WHERE series_row=1 ORDER BY {order}{limit_clause}"""
     query_params = (*params, limit_value) if limit_value is not None else tuple(params)
     return conn.execute(query, query_params).fetchall()
 
@@ -4156,12 +4749,14 @@ def list_series():
     """قائمة المسلسلات والأنمي مرة واحدة، دون عرض كل حلقة كعنصر مستقل."""
     where = ""
     params = []
-    content_type = request.args.get('type')
-    if content_type:
-        where += " AND type = ?"
-        params.append(content_type)
-    else:
+    catalog_terms, catalog_params, filter_error = _catalog_filter_terms()
+    if filter_error:
+        return jsonify({'error': filter_error}), 400
+    if not str(request.args.get('type') or '').strip():
         where += " AND type IN ('مسلسل', 'أنمي', 'مسلسلات انمي', 'مسلسلات أنمي', 'مسلسلات', 'مسلسلات الكرتون')"
+    for catalog_term, catalog_value in zip(catalog_terms, catalog_params):
+        where += ' AND ' + catalog_term
+        params.append(catalog_value)
     subcategory_id = request.args.get('subcategory_id', type=int)
     category_id = request.args.get('category_id', type=int)
     if subcategory_id is not None:
@@ -4276,6 +4871,235 @@ def add_content():
         'error': 'رفع الملفات معطّل. أضف مسار مجلد محلي من صفحة المكتبات ثم ابدأ الفحص.'
     }), 410
 
+_SIDECAR_SUBTITLE_EXTENSIONS = {'.srt', '.vtt'}
+_SUBTITLE_LANGUAGE_LABELS = {
+    'ar': ('ar', 'العربية'), 'ara': ('ar', 'العربية'), 'arabic': ('ar', 'العربية'),
+    'en': ('en', 'English'), 'eng': ('en', 'English'), 'english': ('en', 'English'),
+    'fr': ('fr', 'Français'), 'de': ('de', 'Deutsch'), 'es': ('es', 'Español'),
+    'it': ('it', 'Italiano'), 'ru': ('ru', 'Русский'), 'tr': ('tr', 'Türkçe'),
+}
+
+
+def _get_sidecar_subtitles(media_path: str) -> list[Path]:
+    media = Path(media_path).resolve(strict=True)
+    media_dir = media.parent
+    prefix = media.stem.casefold()
+    candidates = []
+    try:
+        for candidate in media_dir.iterdir():
+            if candidate.suffix.casefold() not in _SIDECAR_SUBTITLE_EXTENSIONS:
+                continue
+            candidate_stem = candidate.stem.casefold()
+            if candidate_stem != prefix and not any(candidate_stem.startswith(prefix + sep) for sep in ('.', '_', ' ', '-')):
+                continue
+            try:
+                resolved = candidate.resolve(strict=True)
+                if not resolved.is_file() or resolved.parent != media_dir or resolved.stat().st_size > 5 * 1024 * 1024:
+                    continue
+                if resolved.suffix.casefold() == '.vtt':
+                    with resolved.open('rb') as subtitle_file:
+                        signature = subtitle_file.read(9)
+                    if signature.startswith(b'\xef\xbb\xbf'):
+                        signature = signature[3:]
+                    if not signature.startswith(b'WEBVTT'):
+                        continue
+                candidates.append(resolved)
+            except OSError:
+                continue
+    except OSError:
+        return []
+    return sorted(candidates, key=lambda path: (path.stem.casefold() != prefix, path.name.casefold()))
+
+
+def _subtitle_language(media_stem: str, subtitle_path: Path) -> tuple[str, str]:
+    suffix = subtitle_path.stem[len(media_stem):].lstrip(' ._-')
+    token = re.split(r'[._ -]', suffix, maxsplit=1)[0].casefold() if suffix else ''
+    if token in _SUBTITLE_LANGUAGE_LABELS:
+        return _SUBTITLE_LANGUAGE_LABELS[token]
+    if re.fullmatch(r'[a-z]{2,3}(?:-[a-z]{2})?', token):
+        return token, token.upper()
+    return 'und', 'ترجمة'
+
+
+@app.route('/api/content/<int:content_id>/subtitles')
+def content_subtitles_api(content_id):
+    """List subtitle sidecars for an indexed video without exposing arbitrary paths."""
+    resolved = get_library_media_path(DB_PATH, content_id)
+    if not resolved:
+        return jsonify({'error': 'الملف غير موجود أو لم يعد ضمن مكتبة متاحة.'}), 404
+    media_path, _mime = resolved
+    if not os.path.isfile(media_path):
+        return jsonify({'error': 'الملف غير متاح.'}), 404
+    media = Path(media_path)
+    tracks = []
+    default_added = False
+    for subtitle_path in _get_sidecar_subtitles(media_path):
+        language, label = _subtitle_language(media.stem, subtitle_path)
+        is_default = subtitle_path.stem.casefold() == media.stem.casefold() and not default_added
+        default_added = default_added or is_default
+        tracks.append({
+            'url': f"/api/content/{content_id}/subtitles/{quote(subtitle_path.name, safe='')}",
+            'label': label,
+            'language': language,
+            'default': is_default,
+        })
+    return jsonify(tracks)
+
+
+@app.route('/api/content/<int:content_id>/subtitles/<path:subtitle_name>')
+def serve_content_subtitle(content_id, subtitle_name):
+    """Serve SRT/VTT sidecars as browser-readable WebVTT from the same media folder."""
+    if '/' in subtitle_name or '\\' in subtitle_name or Path(subtitle_name).name != subtitle_name:
+        return jsonify({'error': 'مسار الترجمة غير صالح.'}), 404
+    resolved = get_library_media_path(DB_PATH, content_id)
+    if not resolved:
+        return jsonify({'error': 'الملف غير موجود أو لم يعد ضمن مكتبة متاحة.'}), 404
+    media_path, _mime = resolved
+    try:
+        subtitle_path = next((path for path in _get_sidecar_subtitles(media_path) if path.name == subtitle_name), None)
+        if subtitle_path is None or subtitle_path.stat().st_size > 5 * 1024 * 1024:
+            return jsonify({'error': 'ملف الترجمة غير موجود أو يتجاوز الحجم المسموح.'}), 404
+        raw = subtitle_path.read_bytes()
+        text = None
+        for encoding in ('utf-8-sig', 'cp1256', 'latin-1'):
+            try:
+                text = raw.decode(encoding)
+                break
+            except UnicodeDecodeError:
+                continue
+        if text is None:
+            return jsonify({'error': 'تعذر قراءة ترميز ملف الترجمة.'}), 422
+        text = text.replace('\r\n', '\n').replace('\r', '\n').lstrip('\ufeff')
+        if subtitle_path.suffix.casefold() == '.srt':
+            text = re.sub(r'(?m)\b(\d{2}:\d{2}:\d{2}),(\d{1,3})\b',
+                          lambda match: match.group(1) + '.' + match.group(2).ljust(3, '0'), text)
+            text = re.sub(r'(?m)^\d+\s*\n(?=\d{2}:\d{2}:\d{2}[,.]\d{1,3}\s*-->)', '', text)
+        elif not text.startswith('WEBVTT'):
+            return jsonify({'error': 'ملف WebVTT غير صالح.'}), 422
+        payload = ('WEBVTT\n\n' + text if subtitle_path.suffix.casefold() == '.srt' else text).encode('utf-8')
+        response = app.response_class(payload, mimetype='text/vtt')
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+    except OSError:
+        return jsonify({'error': 'تعذر قراءة ملف الترجمة.'}), 404
+
+
+@app.route('/api/content/<int:content_id>/playback')
+def content_playback_api(content_id):
+    """Inspect an indexed library video; follows the same library access boundary as /api/media."""
+    try:
+        resolved = get_library_media_path(DB_PATH, content_id)
+        if not resolved:
+            return jsonify({'error': 'الملف غير موجود أو لم يعد ضمن مكتبة متاحة.'}), 404
+        media_path, _mime = resolved
+        if not os.path.isfile(media_path):
+            return jsonify({'error': 'الملف غير متاح.'}), 404
+        ffprobe_path = _find_ffprobe()
+        if not ffprobe_path:
+            return jsonify({'error': 'أداة فحص الوسائط FFprobe غير متاحة.', 'code': 'ffprobe_unavailable'}), 503
+        metadata = _probe_playback_metadata(media_path, ffprobe_path)
+        return jsonify({
+            'content_id': content_id,
+            'metadata': metadata,
+            'playback_candidate': _classify_smart_playback(metadata),
+            'browser_check_required': True,
+        })
+    except TimeoutError:
+        return jsonify({'error': 'انتهت مهلة فحص ملف الوسائط.', 'code': 'probe_timeout'}), 504
+    except ValueError:
+        return jsonify({'error': 'تعذر قراءة معلومات ملف الوسائط.', 'code': 'probe_failed'}), 422
+    except FileNotFoundError:
+        return jsonify({'error': 'أداة فحص الوسائط FFprobe غير متاحة.', 'code': 'ffprobe_unavailable'}), 503
+    except (OSError, RuntimeError) as exc:
+        logger.warning('Playback metadata inspection failed for content_id=%s (%s)', content_id, type(exc).__name__)
+        return jsonify({'error': 'تعذر فحص ملف الوسائط.', 'code': 'probe_error'}), 500
+    except Exception:
+        logger.exception('Unexpected playback metadata API failure for content_id=%s', content_id)
+        return jsonify({'error': 'حدث خطأ أثناء فحص ملف الوسائط.'}), 500
+
+
+@app.route('/api/content/<int:content_id>/hls/start', methods=['POST'])
+def content_hls_start_api(content_id):
+    source = hls_service.get_source_path(content_id, DB_PATH)
+    if not source:
+        return jsonify({'status': 'unavailable', 'error': 'الملف غير متاح.'}), 404
+    ready = hls_service.get_hls_status(content_id, db_path=DB_PATH)
+    if ready['status'] == 'ready':
+        return jsonify(ready)
+    if not _ffmpeg_available():
+        return jsonify({'status': 'failed', 'error': 'FFmpeg أو FFprobe المحلي غير متوفرين ضمن tools/ffmpeg/bin.', 'code': 'local_transcoder_unavailable'}), 503
+    _cleanup_old_conversions()
+    with _CONVERSION_JOBS_LOCK:
+        existing = next((jid for jid, job in _CONVERSION_JOBS.items() if job['content_id'] == content_id and job['status'] in {'queued', 'running', 'canceling'}), None)
+        if existing:
+            return jsonify(_conversion_job_payload(existing))
+        active_count = sum(job['status'] in {'queued', 'running', 'canceling'} for job in _CONVERSION_JOBS.values())
+        if active_count >= 4:
+            return jsonify({'status': 'busy', 'error': 'قائمة تحويلات HLS ممتلئة حاليًا؛ أعد المحاولة بعد اكتمال إحدى المهام.'}), 429
+        job_id = secrets.token_urlsafe(18)
+        now = datetime.now(timezone.utc).isoformat()
+        _CONVERSION_JOBS[job_id] = {'content_id': content_id, 'status': 'queued', 'cancel_event': threading.Event(), 'done': False, 'progress': 0, 'started_at': now, 'updated_at': now, 'error': None, 'manifest_url': None}
+        _CONVERSION_EXECUTOR.submit(_run_hls_conversion, job_id, content_id)
+    return jsonify(_conversion_job_payload(job_id)), 202
+
+
+@app.route('/api/content/<int:content_id>/hls/status/<job_id>')
+def content_hls_job_status_api(content_id, job_id):
+    payload = _conversion_job_payload(job_id)
+    if payload.get('content_id') != content_id:
+        return jsonify({'status': 'unavailable', 'job_id': job_id}), 404
+    return jsonify(payload)
+
+
+@app.route('/api/content/<int:content_id>/hls/cancel/<job_id>', methods=['POST'])
+def content_hls_cancel_api(content_id, job_id):
+    with _CONVERSION_JOBS_LOCK:
+        job = _CONVERSION_JOBS.get(job_id)
+        if not job or job['content_id'] != content_id:
+            return jsonify({'status': 'unavailable', 'job_id': job_id}), 404
+        if job['done']:
+            return jsonify(_conversion_job_payload(job_id))
+        job['status'] = 'canceling'
+        job['cancel_event'].set()
+        job['updated_at'] = datetime.now(timezone.utc).isoformat()
+    return jsonify(_conversion_job_payload(job_id))
+
+
+@app.route('/api/content/<int:content_id>/hls')
+def content_hls_status_api(content_id):
+    try:
+        return jsonify(hls_service.get_hls_status(content_id, db_path=DB_PATH))
+    except (OSError, ValueError) as exc:
+        log_error(APP_HOME / 'logs', 'hls_status', exc)
+        return jsonify({'status': 'unavailable', 'manifest_url': None}), 404
+
+@app.route('/hls/<int:content_id>/<path:filename>')
+def serve_hls_file(content_id, filename):
+    try:
+        status = hls_service.get_hls_status(content_id, db_path=DB_PATH)
+        if status['status'] != 'ready':
+            return jsonify({'error': 'حزمة HLS غير جاهزة.'}), 404
+        source = hls_service.get_source_path(content_id, DB_PATH)
+        if not source:
+            return jsonify({'error': 'الملف غير متاح.'}), 404
+        output = hls_service.get_output_dir(content_id, source, db_path=DB_PATH)
+        if not output:
+            return jsonify({'error': 'مجلد HLS غير متاح.'}), 404
+        if '\\' in filename:
+            return jsonify({'error': 'مسار HLS غير صالح.'}), 404
+        parts = Path(filename).parts
+        if len(parts) < 2 or parts[0] != output.name or any(part in {'', '.', '..'} for part in parts):
+            return jsonify({'error': 'مفتاح إصدار HLS غير صالح.'}), 404
+        relative_name = '/'.join(parts[1:])
+        if Path(relative_name).suffix.casefold() not in {'.m3u8', '.ts'}:
+            return jsonify({'error': 'نوع ملف HLS غير مسموح.'}), 404
+        response = send_from_directory(output, relative_name, conditional=True)
+        response.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
+        return response
+    except (OSError, ValueError) as exc:
+        log_error(APP_HOME / 'logs', 'hls_serve', exc)
+        return jsonify({'error': 'تعذر تقديم ملف HLS.'}), 404
+
 # === خدمة الملفات ===
 @app.route('/api/media/<int:content_id>')
 def serve_library_media(content_id):
@@ -4364,21 +5188,39 @@ def index():
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
-    """صفحة تسجيل الدخول"""
+    """Login page"""
     if request.method == 'POST':
-        username = request.form.get('username')
-        password = request.form.get('password')
-        s = load_settings()
-        if username == s.get('admin_username') and check_password_hash(s.get('admin_password_hash', ''), password):
-            session['logged_in'] = True
-            session['username'] = username
-            logger.info(f"تم تسجيل دخول المستخدم: {username}")
-            return redirect('/admin')
-        logger.warning(f"محاولة تسجيل دخول فاشلة للمستخدم: {username}")
-        return render_template('login.html', error='خطأ في تسجيل الدخول')
+        username = str(request.form.get('username') or '').strip()
+        password = str(request.form.get('password') or '')
+        key = _client_key()
+        now = time.monotonic()
+        with LOGIN_ATTEMPT_LOCK:
+            record = LOGIN_ATTEMPTS.get(key)
+            if record and record.get('locked_until', 0) > now:
+                remaining = int(record['locked_until'] - now)
+                logger.warning('Temporarily blocked login attempt for key %s', key)
+                return render_template('login.html', error=f'Too many attempts; try again after {max(1, remaining // 60)} minutes.'), 429
+            s = load_settings()
+            valid = username == s.get('admin_username') and check_password_hash(s.get('admin_password_hash', ''), password)
+            if valid:
+                LOGIN_ATTEMPTS.pop(key, None)
+                session.clear()
+                session.permanent = True
+                session['logged_in'] = True
+                session['username'] = username
+                session['_csrf_token'] = secrets.token_urlsafe(32)
+                logger.info(f"User logged in: {username}")
+                return redirect('/admin')
+            record = record or {'failures': 0, 'locked_until': 0}
+            record['failures'] = record.get('failures', 0) + 1
+            if record['failures'] >= LOGIN_MAX_FAILURES:
+                record['locked_until'] = now + LOGIN_LOCKOUT_SECONDS
+            LOGIN_ATTEMPTS[key] = record
+        logger.warning(f"Failed login attempt for user: {username}")
+        return render_template('login.html', error='Login failed')
     return render_template('login.html')
 
-@app.route('/logout')
+@app.route('/logout', methods=['POST'])
 def logout():
     """تسجيل الخروج"""
     username = session.get('username', 'مجهول')
@@ -4519,6 +5361,26 @@ def library_scan_status(library_id):
     with SCAN_JOBS_LOCK:
         scan = SCAN_JOBS.get(library_id)
     return jsonify(scan or {'status': 'idle', 'found': 0, 'processed': 0})
+
+
+@app.route('/api/libraries/<int:library_id>/sync-sidecars', methods=['POST'])
+@admin_required
+def sync_library_sidecars_api(library_id):
+    """Update optional JSON/poster sidecars without scanning or changing SQLite."""
+    with get_db_connection() as conn:
+        library = conn.execute('SELECT id,root,enabled FROM libraries WHERE id=?', (library_id,)).fetchone()
+    if not library:
+        return jsonify({'error': 'المكتبة غير موجودة.'}), 404
+    if not library['enabled'] or not os.path.isdir(library['root']):
+        return jsonify({'error': 'المكتبة غير مفعّلة أو مسارها غير متاح.'}), 400
+    try:
+        from media_metadata_service import sync_library_sidecars
+        result = sync_library_sidecars(DB_PATH, library_id, posters_dir=POSTERS_FOLDER)
+    except Exception as exc:
+        logger.exception('تعذرت مزامنة البيانات الجانبية للمكتبة %s', library_id)
+        return jsonify({'error': f'تعذرت مزامنة البيانات الجانبية: {exc}'}), 500
+    status_code = 500 if result.get('status') == 'failed' else 200
+    return jsonify({'ok': result.get('status') != 'failed', 'sidecar_sync': result}), status_code
 
 
 @app.route('/api/libraries/<int:library_id>', methods=['DELETE'])
@@ -4774,7 +5636,7 @@ def soccer_api_leagues():
     if io_status == 200: active_sources.append('footballdata.io')
     if sport_status == 200 and sport_meta.get('configured'): active_sources.append('sportapi.ai')
     source = '+'.join(active_sources) or 'football-data'
-    return _soccer_json_response({'meta': meta, 'count': len(leagues), 'leagues': leagues, 'source': source, 'fetched_at': datetime.now(YEMEN_TZ).isoformat()})
+    return _soccer_json_response({'meta': meta, 'count': len(leagues), 'leagues': leagues, 'source': source, 'fetched_at': datetime.now().astimezone().isoformat()})
 
 
 def _football_fixture_rows(payload):
@@ -4815,8 +5677,8 @@ def _fixture_match_identity(item):
     try:
         moment = datetime.fromisoformat(str(raw_time).replace('Z', '+00:00'))
         if moment.tzinfo is None:
-            moment = moment.replace(tzinfo=YEMEN_TZ)
-        day = moment.astimezone(YEMEN_TZ).date().isoformat()
+            moment = moment.replace(tzinfo=datetime.now().astimezone().tzinfo)
+        day = moment.astimezone().date().isoformat()
     except (TypeError, ValueError):
         day = str(item.get('localDate') or item.get('day') or raw_time)[:10]
     return day, home, away
@@ -4856,7 +5718,7 @@ def _merge_sportapi_fixtures(slug, payload, status, params=None, force=False):
     params = params or {}
     from_raw = params.get('from') or params.get('dates')
     to_raw = params.get('to') or from_raw
-    from_date = _soccer_fixture_date(from_raw) if from_raw else datetime.now(YEMEN_TZ).strftime('%Y%m%d')
+    from_date = _soccer_fixture_date(from_raw) if from_raw else datetime.now().astimezone().strftime('%Y%m%d')
     to_date = _soccer_fixture_date(to_raw) if to_raw else from_date
     if not from_date or not to_date:
         return payload, status
@@ -4899,7 +5761,7 @@ def _merge_sportapi_fixtures(slug, payload, status, params=None, force=False):
         providers.add('sportapi.ai')
     result['source'] = '+'.join(sorted(providers)) or (result.get('source') or 'sportapi.ai')
     result['sportapi_ai'] = {key: sport_meta.get(key) for key in ('cached', 'stale', 'remaining', 'month_remaining', 'error_code') if sport_meta.get(key) is not None}
-    result['fetched_at'] = datetime.now(YEMEN_TZ).isoformat()
+    result['fetched_at'] = datetime.now().astimezone().isoformat()
     if status != 200 and sport_rows:
         status = 200
     return result, status
@@ -4918,7 +5780,7 @@ def soccer_api_all_fixtures_date(match_date):
     sport_rows, sport_status, sport_meta = sportapi_service.get_fixtures(parsed_date.isoformat(), force=force)
     legacy_rows = []
     legacy_sources = []
-    if parsed_date == datetime.now(YEMEN_TZ).date():
+    if parsed_date == datetime.now().astimezone().date():
         try:
             legacy_payload = _build_live_matches_payload(load_settings(), force=force)
             legacy_rows = [item for item in legacy_payload.get('matches', []) if str(item.get('day') or item.get('localDate') or '')[:10] == parsed_date.isoformat()]
@@ -4936,7 +5798,7 @@ def soccer_api_all_fixtures_date(match_date):
         'source': '+'.join(sorted(set(legacy_sources + (['sportapi.ai'] if sport_status == 200 and sportapi_service.configured() else [])))) or 'football-data',
         'sources': legacy_sources + (['sportapi.ai'] if sport_status == 200 and sportapi_service.configured() else []),
         'sportapi_ai': {key: sport_meta.get(key) for key in ('configured', 'cached', 'stale', 'remaining', 'month_remaining', 'error_code') if sport_meta.get(key) is not None},
-        'fetched_at': datetime.now(YEMEN_TZ).isoformat(),
+        'fetched_at': datetime.now().astimezone().isoformat(),
     }
     return _soccer_json_response(response)
 
@@ -4946,7 +5808,7 @@ def soccer_api_today():
     slug = str(request.args.get('league') or '').strip()
     if not _SOCCER_SLUG_RE.fullmatch(slug):
         return _soccer_json_response({'error': 'حدد slug صحيحًا للدوري في league.'}, 400)
-    today = datetime.now(YEMEN_TZ).date()
+    today = datetime.now().astimezone().date()
     day = today.strftime('%Y%m%d')
     params = {'from': day, 'to': day, 'status': 'all', 'page': '1', 'limit': '200'}
     if _footballdata_io_slug_id(slug) is not None:
@@ -4993,7 +5855,7 @@ def soccer_api_fixtures(slug):
 def soccer_api_scoreboard(slug):
     if not _SOCCER_SLUG_RE.fullmatch(slug):
         return _soccer_json_response({'error': 'رمز البطولة غير صالح.'}, 400)
-    date = _soccer_fixture_date(request.args.get('dates') or datetime.now(YEMEN_TZ).strftime('%Y%m%d'))
+    date = _soccer_fixture_date(request.args.get('dates') or datetime.now().astimezone().strftime('%Y%m%d'))
     if not date:
         return _soccer_json_response({'error': 'dates يجب أن يكون YYYYMMDD أو YYYY-MM-DD.'}, 400)
     if _footballdata_io_slug_id(slug) is not None:
@@ -5200,7 +6062,7 @@ def rsssf_archive_api():
         'competitions': competitions,
         'years': years,
         'teams': teams,
-        'updated_at': datetime.now(YEMEN_TZ).isoformat(),
+        'updated_at': datetime.now().astimezone().isoformat(),
         'source': 'RSSSF',
         'source_url': 'https://github.com/rsssf',
     })
@@ -5209,7 +6071,7 @@ def rsssf_archive_api():
 @app.route('/api/rsssf/archive/refresh')
 def rsssf_archive_refresh_api():
     records = _rsssf_load_archive_data(force=True)
-    return jsonify({'ok': True, 'count': len(records), 'updated_at': datetime.now(YEMEN_TZ).isoformat()})
+    return jsonify({'ok': True, 'count': len(records), 'updated_at': datetime.now().astimezone().isoformat()})
 
 
 @app.route('/api/live/tables')
@@ -5235,7 +6097,7 @@ def public_football_tables():
             rows = sportapi_service.normalize_topscorers(payload)
             title = payload.get('league_name') or raw_competition
             season = payload.get('season_from')
-        response = jsonify({'rows': rows, 'competition': sportapi_service.arabic_competition(title), 'season': season, 'updated_at': datetime.now(YEMEN_TZ).isoformat(), 'source': 'sportapi.ai', 'stale': bool(meta.get('stale')), 'cached': bool(meta.get('cached'))})
+        response = jsonify({'rows': rows, 'competition': sportapi_service.arabic_competition(title), 'season': season, 'updated_at': datetime.now().astimezone().isoformat(), 'source': 'sportapi.ai', 'stale': bool(meta.get('stale')), 'cached': bool(meta.get('cached'))})
         response.headers['Cache-Control'] = 'no-store'
         return response
     competition = raw_competition.upper()
@@ -5721,6 +6583,7 @@ def update_admin_content(content_id):
             group_where, group_identity = 'id=?', content_id
         values.append(group_identity)
         conn.execute(f"UPDATE content_items SET {', '.join(updates)} WHERE {group_where}", values)
+        conn.commit()
     result = {'ok': True, 'id': content_id, 'title': title or None, 'poster': new_poster, 'backdrop': new_backdrop}
     if refresh_tmdb:
         item_type = str(row['type'] or '')
@@ -5765,9 +6628,17 @@ def update_admin_content(content_id):
                              metadata.get('crew_json'), metadata.get('genres_json'), metadata.get('tmdb_updated_at'),
                              metadata.get('title'), metadata_identity),
                         )
+                        conn.commit()
                     result['tmdb_refreshed'] = True
             except TMDBError as exc:
                 result['tmdb_message'] = f'حُفظ التعديل محلياً، لكن تعذر تحديث TMDb: {exc}'
+    if row['library_id']:
+        try:
+            from media_metadata_service import sync_library_sidecars
+            result['sidecar_sync'] = sync_library_sidecars(DB_PATH, int(row['library_id']), posters_dir=POSTERS_FOLDER)
+        except Exception as exc:
+            logger.warning('تعذر تحديث sidecar للمحتوى %s: %s', content_id, exc, exc_info=True)
+            result['sidecar_sync'] = {'status': 'failed', 'errors': [str(exc)]}
     return jsonify(result)
 
 
@@ -5813,7 +6684,7 @@ def _create_tmdb_sync_backup():
     database_path = os.path.abspath(DB_PATH)
     if not os.path.isfile(database_path):
         raise RuntimeError('ملف قاعدة البيانات غير موجود؛ أُوقفت المزامنة.')
-    backup_dir = os.path.join(os.path.dirname(database_path), 'backups')
+    backup_dir = str(get_backup_directory(database_path))
     os.makedirs(backup_dir, exist_ok=True)
     stamp = datetime.now().strftime('%Y%m%d-%H%M%S')
     backup_path = os.path.join(backup_dir, f'library-before-tmdb-sync-{stamp}.sqlite3')
@@ -6036,11 +6907,32 @@ def admin_tmdb_sync_apply():
                         values,
                     )
                     updated_rows += cursor.rowcount
+            conn.commit()
+        affected_ids = sorted({int(content_id) for group in groups for content_id in group['ids']})
+        library_ids = set()
+        with get_db_connection() as conn:
+            for offset in range(0, len(affected_ids), 900):
+                batch = affected_ids[offset:offset + 900]
+                placeholders = ','.join('?' for _ in batch)
+                library_ids.update(int(row['library_id']) for row in conn.execute(
+                    f'SELECT DISTINCT library_id FROM content_items WHERE id IN ({placeholders}) AND library_id IS NOT NULL', batch
+                ).fetchall())
+        sidecar_results = []
+        try:
+            from media_metadata_service import sync_library_sidecars
+            for affected_library_id in sorted(library_ids):
+                sidecar_results.append({
+                    'library_id': affected_library_id,
+                    **sync_library_sidecars(DB_PATH, affected_library_id, posters_dir=POSTERS_FOLDER),
+                })
+        except Exception as exc:
+            logger.warning('تعذر تحديث sidecars بعد مزامنة TMDb الجماعية: %s', exc, exc_info=True)
+            sidecar_results.append({'status': 'failed', 'errors': [str(exc)]})
         with TMDB_SYNC_PREVIEWS_LOCK:
             TMDB_SYNC_PREVIEWS.pop(token, None)
         return jsonify({
             'ok': True, 'updated_groups': len(groups), 'updated_rows': updated_rows,
-            'backup_path': backup_path,
+            'backup_path': backup_path, 'sidecar_sync': sidecar_results,
         })
     except Exception as exc:
         logger.exception('فشلت مزامنة TMDb الجماعية بعد إنشاء النسخة الاحتياطية')
@@ -6103,6 +6995,163 @@ def admin_settings_api():
     settings['admin_password_hash'] = generate_password_hash(new_password, method='pbkdf2:sha256')
     save_settings(settings)
     return jsonify({'success': True, 'message': 'تم تحديث كلمة مرور المدير.'})
+
+
+
+def _get_update_tray_manager():
+    tray = globals().get('tray_manager')
+    return tray if tray is not None and hasattr(tray, 'get_update_status') else None
+
+
+@app.route('/api/admin/updates/status', methods=['GET'])
+@admin_required
+def admin_updates_status():
+    tray = _get_update_tray_manager()
+    if tray:
+        return jsonify(tray.get_update_status())
+    return jsonify({
+        'phase': 'idle', 'status': 'idle', 'release': None,
+        'downloaded_bytes': 0, 'total_bytes': 0, 'percentage': 0.0,
+        'speed_bytes_per_second': 0.0, 'remaining_seconds': None,
+        'error': None, 'started_at': None, 'updated_at': None,
+        'completed_at': None, 'current_version': read_local_version(APP_HOME),
+        'latest_version': None, 'history': [],
+    })
+
+
+@app.route('/api/admin/updates/check', methods=['POST'])
+@admin_required
+def admin_updates_check():
+    tray = _get_update_tray_manager()
+    if not tray:
+        return jsonify({'ok': False, 'error': 'مدير التحديث غير متاح في هذه العملية.'}), 503
+    try:
+        return jsonify({'ok': True, **tray.admin_check_updates()})
+    except Exception as exc:
+        logger.warning('فشل بدء فحص التحديثات: %s', exc)
+        return jsonify({'ok': False, 'error': 'تعذر بدء فحص التحديثات.'}), 500
+
+
+@app.route('/api/admin/updates/confirm', methods=['POST'])
+@admin_required
+def admin_updates_confirm():
+    tray = _get_update_tray_manager()
+    if not tray:
+        return jsonify({'ok': False, 'error': 'مدير التحديث غير متاح في هذه العملية.'}), 503
+    try:
+        status = tray.admin_confirm_update()
+        release = status.get('release') or {}
+        expected_version = str(status.get('latest_version') or release.get('version') or '').strip().removeprefix('v')
+        if status.get('status') != 'update_available' or not expected_version:
+            return jsonify({'ok': False, 'error': 'لا يوجد إصدار متاح مؤهل للتحديث حاليًا.'}), 409
+        now = time.time()
+        for old_token, record in list(UPDATE_CONFIRMATIONS.items()):
+            if record.get('expires_at', 0) < now:
+                UPDATE_CONFIRMATIONS.pop(old_token, None)
+        token = secrets.token_urlsafe(32)
+        UPDATE_CONFIRMATIONS[token] = {
+            'expires_at': now + UPDATE_CONFIRMATION_TTL_SECONDS,
+            'expected_version': expected_version,
+            'session_user': _database_backup_admin_identity(),
+        }
+        return jsonify({'ok': True, 'confirmation_token': token,
+                        'expected_version': expected_version,
+                        'expires_in': UPDATE_CONFIRMATION_TTL_SECONDS})
+    except Exception as exc:
+        logger.warning('فشل تأكيد التحديث: %s', exc)
+        return jsonify({'ok': False, 'error': 'تعذر تأكيد التحديث.'}), 500
+
+
+@app.route('/api/admin/updates/start', methods=['POST'])
+@admin_required
+def admin_updates_start():
+    tray = _get_update_tray_manager()
+    if not tray:
+        return jsonify({'ok': False, 'error': 'مدير التحديث غير متاح في هذه العملية.'}), 503
+    data = request.get_json(silent=True) or {}
+    if data.get('confirmed') is not True:
+        return jsonify({'ok': False, 'error': 'يلزم تأكيد بدء التحديث.'}), 400
+    token = str(data.get('confirmation_token') or '')
+    expected_version = str(data.get('expected_version') or '').strip().removeprefix('v')
+    if not token or not expected_version:
+        return jsonify({'ok': False, 'error': 'معلومات التأكيد أو الإصدار المتوقع مفقودة.'}), 400
+    confirmation = UPDATE_CONFIRMATIONS.get(token)
+    if not confirmation:
+        return jsonify({'ok': False, 'error': 'رمز التأكيد غير صالح.'}), 403
+    now = time.time()
+    if confirmation.get('expires_at', 0) < now:
+        UPDATE_CONFIRMATIONS.pop(token, None)
+        return jsonify({'ok': False, 'error': 'انتهت صلاحية تأكيد التحديث؛ أعد التأكيد.'}), 410
+    if confirmation.get('session_user') != _database_backup_admin_identity():
+        UPDATE_CONFIRMATIONS.pop(token, None)
+        return jsonify({'ok': False, 'error': 'رمز التأكيد مرتبط بجلسة إدارة أخرى.'}), 403
+    confirmed_version = str(confirmation.get('expected_version') or '').removeprefix('v')
+    if not hmac.compare_digest(expected_version, confirmed_version):
+        return jsonify({'ok': False, 'error': 'الإصدار المتوقع لا يطابق تأكيد التحديث.'}), 409
+    UPDATE_CONFIRMATIONS.pop(token, None)
+    try:
+        return jsonify({'ok': True, **tray.admin_start_update()})
+    except Exception as exc:
+        logger.warning('فشل بدء التحديث: %s', exc)
+        return jsonify({'ok': False, 'error': 'تعذر بدء التحديث.'}), 500
+    tray = _get_update_tray_manager()
+    if not tray:
+        return jsonify({'ok': False, 'error': 'مدير التحديث غير متاح في هذه العملية.'}), 503
+    try:
+        return jsonify({'ok': True, **tray.admin_start_update()})
+    except Exception as exc:
+        logger.warning('فشل بدء التحديث: %s', exc)
+        return jsonify({'ok': False, 'error': 'تعذر بدء التحديث.'}), 500
+
+
+@app.route('/api/admin/updates/history', methods=['GET'])
+@admin_required
+def admin_updates_history():
+    tray = _get_update_tray_manager()
+    if not tray:
+        return jsonify({'history': []})
+    tray = _get_update_tray_manager()
+    if not tray:
+        return jsonify({'history': []})
+    try:
+        limit = max(1, min(int(request.args.get('limit', '50')), 50))
+    except (TypeError, ValueError):
+        limit = 50
+    return jsonify({'history': tray.get_update_history(limit)})
+
+
+@app.route('/api/admin/updates/settings', methods=['GET', 'POST'])
+@admin_required
+def admin_updates_settings():
+    tray = _get_update_tray_manager()
+    if request.method == 'GET':
+        if tray:
+            return jsonify(tray.get_update_settings())
+        settings = load_settings()
+        return jsonify({
+            'auto_check_enabled': settings.get('update_auto_check_enabled', True) is True,
+            'check_interval_hours': max(1, min(int(settings.get('update_check_interval_hours', 12) or 12), 168)),
+        })
+    data = request.get_json(silent=True) or {}
+    if tray:
+        try:
+            return jsonify(tray.set_update_settings(data))
+        except ValueError as exc:
+            return jsonify({'error': str(exc)}), 400
+    settings = load_settings()
+    if 'auto_check_enabled' in data:
+        settings['update_auto_check_enabled'] = bool(data['auto_check_enabled'])
+    if 'check_interval_hours' in data:
+        try:
+            hours = int(data['check_interval_hours'])
+        except (TypeError, ValueError):
+            return jsonify({'error': 'check_interval_hours must be an integer'}), 400
+        settings['update_check_interval_hours'] = max(1, min(hours, 168))
+    save_settings(settings)
+    return jsonify({
+        'auto_check_enabled': settings.get('update_auto_check_enabled', True) is True,
+        'check_interval_hours': settings.get('update_check_interval_hours', 12),
+    })
 
 
 @app.route('/api/theme', methods=['GET'])
@@ -6389,7 +7438,7 @@ def _database_backup_admin_identity():
 
 
 def _backup_directory():
-    return os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(DB_PATH)), 'backups'))
+    return str(get_backup_directory(DB_PATH))
 
 
 @app.route('/api/admin/backups', methods=['GET'])
@@ -6511,7 +7560,7 @@ def preview_database_restore_api():
 @app.route('/api/admin/backups/restore', methods=['POST'])
 @admin_required
 def admin_database_restore_api():
-    global DB_RESTORE_IN_PROGRESS, DB_RESTORE_STATUS
+    global DB_RESTORE_IN_PROGRESS, DB_RESTORE_STATUS, DB_RESTORE_AUTO_SYNC_ENABLED, DB_RESTORE_CLEANUP_DONE
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({'error': 'بيانات طلب الاستعادة غير صالحة.'}), 400
@@ -6536,21 +7585,34 @@ def admin_database_restore_api():
         if running_scans:
             return jsonify({'error': 'أوقف فحص المكتبة الجاري وانتظر اكتماله قبل استعادة قاعدة البيانات.'}), 409
         DB_RESTORE_IN_PROGRESS = True
+        DB_RESTORE_CLEANUP_DONE = False
+        DB_RESTORE_AUTO_SYNC_ENABLED = load_settings().get('auto_sync_enabled', True) is True
         DB_RESTORE_CONFIRMATIONS.pop(token, None)
         DB_RESTORE_STATUS = {'status': 'waiting', 'filename': filename,
                              'started_at': datetime.now().astimezone().isoformat(timespec='seconds')}
 
+    stopped = stop_auto_sync_scheduler(timeout=45.0)
+    if not stopped:
+        _cleanup_restore_and_resume_auto_sync()
+        DB_RESTORE_STATUS = {'status': 'failed', 'filename': filename,
+                             'error': 'تعذر إيقاف المزامنة التلقائية قبل الاستعادة.'}
+        return jsonify({'error': 'تعذر إيقاف المزامنة التلقائية قبل الاستعادة.'}), 409
+
     deadline = time.monotonic() + 120
+    timed_out = False
     with DB_RESTORE_CONDITION:
         while DB_ACTIVE_REQUESTS:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                DB_RESTORE_IN_PROGRESS = False
                 DB_RESTORE_STATUS = {'status': 'failed', 'filename': filename,
                                      'error': 'لم تنتهِ الطلبات النشطة خلال المهلة.'}
-                DB_RESTORE_CONDITION.notify_all()
-                return jsonify({'error': 'تعذر إيقاف استخدام قاعدة البيانات مؤقتًا؛ أعد المحاولة عند خمول التطبيق.'}), 409
+                timed_out = True
+                break
             DB_RESTORE_CONDITION.wait(min(remaining, 1.0))
+
+    if timed_out:
+        _cleanup_restore_and_resume_auto_sync()
+        return jsonify({'error': 'تعذر إيقاف استخدام قاعدة البيانات مؤقتًا؛ أعد المحاولة عند خمول التطبيق.'}), 409
 
     backup_path = os.path.realpath(os.path.join(_backup_directory(), filename))
     try:
@@ -6576,15 +7638,11 @@ def admin_database_restore_api():
         logger.exception('فشلت استعادة قاعدة البيانات من لوحة الإدارة')
         DB_RESTORE_STATUS = {'status': 'failed', 'filename': filename,
                              'error': f'{type(exc).__name__}: {exc}'}
-        with DB_RESTORE_CONDITION:
-            DB_RESTORE_IN_PROGRESS = False
-            DB_RESTORE_CONDITION.notify_all()
+        _cleanup_restore_and_resume_auto_sync()
         return jsonify({'error': 'تعذرت الاستعادة أو فشلت خطوة التهيئة بعد الاستعادة. راجع سجل الخادم واحتفظ بمجلد الحفظ السابق.',
                         'details': f'{type(exc).__name__}: {exc}'}), 500
 
-    with DB_RESTORE_CONDITION:
-        DB_RESTORE_IN_PROGRESS = False
-        DB_RESTORE_CONDITION.notify_all()
+    _cleanup_restore_and_resume_auto_sync()
     return jsonify({'success': True, **DB_RESTORE_STATUS,
                     'message': 'تمت الاستعادة واجتازت قاعدة البيانات فحص السلامة. النسخ الاحتياطي يخص فهرس SQLite فقط.'})
 
@@ -6681,6 +7739,13 @@ def admin_homepage_settings_api():
     settings['homepage_show_categories'] = show_categories
     save_settings(settings)
     return jsonify({'success': True, **get_homepage_config()})
+
+
+@app.route('/api/admin/errors')
+@admin_required
+def admin_error_log_api():
+    limit = max(1, min(int(request.args.get('limit', '50') or '50'), 200))
+    return jsonify({'entries': read_errors(APP_HOME / 'logs', limit=limit)})
 
 # === التصنيفات وأنواع المحتوى ===
 @app.route('/api/categories', methods=['GET'])
@@ -6915,6 +7980,12 @@ def _lan_ipv4_addresses():
     return sorted(addresses)
 
 if __name__ == '__main__':
+    from instance_lock import SingleInstanceLock
+    _app_instance_lock = SingleInstanceLock()
+    if not _app_instance_lock.acquire():
+        print('MarzouqiFlix يعمل بالفعل؛ لم يتم تشغيل نسخة خادم ثانية.')
+        raise SystemExit(0)
+    atexit.register(_app_instance_lock.release)
     if os.name == 'nt':
         pid_file = os.path.join(str(APP_HOME), 'data', 'marzouqiflix.pid')
         os.makedirs(os.path.dirname(pid_file), exist_ok=True)
@@ -6939,7 +8010,7 @@ if __name__ == '__main__':
                    and os.path.isfile(cert_file) and os.path.isfile(key_file))
     http_port = int(os.environ.get('PORT', '5000'))
     https_port = int(os.environ.get('HTTPS_PORT', '5443'))
-    listen_host = os.environ.get('MARZOUQIFLIX_HOST', '127.0.0.1').strip() or '127.0.0.1'
+    listen_host = os.environ.get('MARZOUQIFLIX_HOST', '0.0.0.0').strip() or '0.0.0.0'
     if tls_enabled and https_port == http_port:
         raise ValueError('HTTPS_PORT يجب أن يختلف عن PORT لتشغيل HTTP وHTTPS معًا.')
     print('MarzouqiFlix — مكتبات محلية بدون رفع ملفات')

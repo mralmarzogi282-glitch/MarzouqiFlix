@@ -49,6 +49,20 @@ def _read_state(root: Path = APP_HOME) -> dict[str, Any]:
         return {}
 
 
+def inventory_valid_previous_files(root: Path) -> list[dict[str, Any]]:
+    inventory = []
+    for name in (MAIN_EXE, UPDATER_EXE, VERSION_FILE):
+        path = root / (name + ".previous")
+        if not path.is_file():
+            continue
+        try:
+            size = path.stat().st_size
+        except OSError:
+            continue
+        inventory.append({"name": path.name, "size": size})
+    return inventory
+
+
 def _write_json_atomic(path: Path, data: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_suffix(path.suffix + ".tmp")
@@ -151,16 +165,21 @@ def _asset_url(release: dict[str, Any], name: str) -> str:
     raise UpdateError(f"ملف الإصدار المطلوب غير موجود: {name}")
 
 
-def _download(url: str, destination: Path, *, max_bytes: int) -> None:
+def _download(url: str, destination: Path, *, max_bytes: int,
+              progress_callback=None) -> None:
     destination.parent.mkdir(parents=True, exist_ok=True)
     temp = destination.with_suffix(destination.suffix + ".part")
     size = 0
+    started = time.monotonic()
     try:
         with requests.get(url, headers={"User-Agent": "MarzouqiFlix-Updater"}, stream=True, timeout=(10, 60)) as response:
             response.raise_for_status()
             declared = int(response.headers.get("Content-Length", "0") or 0)
             if declared > max_bytes:
                 raise UpdateError("حجم ملف التحديث يتجاوز الحد الآمن.")
+            total = declared if declared > 0 else max_bytes
+            if progress_callback:
+                progress_callback(0, total, 0.0, None)
             with temp.open("wb") as handle:
                 for chunk in response.iter_content(chunk_size=1024 * 1024):
                     if not chunk:
@@ -169,6 +188,11 @@ def _download(url: str, destination: Path, *, max_bytes: int) -> None:
                     if size > max_bytes:
                         raise UpdateError("حجم ملف التحديث تجاوز الحد الآمن أثناء التنزيل.")
                     handle.write(chunk)
+                    elapsed = max(time.monotonic() - started, 0.001)
+                    speed = size / elapsed
+                    remaining = int(max(total - size, 0) / speed) if speed > 0 and declared > 0 else None
+                    if progress_callback:
+                        progress_callback(size, declared if declared > 0 else size, speed, remaining)
         os.replace(temp, destination)
     except requests.RequestException as exc:
         temp.unlink(missing_ok=True)
@@ -178,27 +202,51 @@ def _download(url: str, destination: Path, *, max_bytes: int) -> None:
         raise
 
 
-def download_verified_bundle(release: dict[str, Any]) -> Path:
+def download_verified_bundle(release: dict[str, Any], progress_callback=None) -> Path:
     work = Path(tempfile.mkdtemp(prefix="MarzouqiFlix-update-"))
     bundle = work / BUNDLE_NAME
     checksum = work / CHECKSUM_NAME
-    _download(_asset_url(release, BUNDLE_NAME), bundle, max_bytes=MAX_BUNDLE_SIZE)
-    _download(_asset_url(release, CHECKSUM_NAME), checksum, max_bytes=16_384)
-    line = checksum.read_text(encoding="utf-8", errors="replace").strip().split()
-    if not line or not re.fullmatch(r"[a-fA-F0-9]{64}", line[0]):
-        raise UpdateError("ملف التحقق SHA-256 للإصدار غير صالح.")
-    hasher = hashlib.sha256()
-    with bundle.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            hasher.update(chunk)
-    digest = hasher.hexdigest()
-    if digest.lower() != line[0].lower():
-        raise UpdateError("فشل التحقق من سلامة الحزمة (SHA-256 لا يطابق). أُلغي التحديث.")
-    _validate_bundle(bundle)
-    bundled_version = _read_bundle_version(bundle)
-    if bundled_version != str(release.get("version") or "").removeprefix("v"):
-        raise UpdateError("رقم الإصدار داخل الحزمة لا يطابق إصدار GitHub؛ أُلغي التحديث.")
-    return bundle
+
+    bundle_asset = next((item for item in release.get("assets", []) if isinstance(item, dict) and item.get("name") == BUNDLE_NAME), {})
+    checksum_asset = next((item for item in release.get("assets", []) if isinstance(item, dict) and item.get("name") == CHECKSUM_NAME), {})
+    bundle_declared = max(int(bundle_asset.get("size") or 0), 1)
+    checksum_declared = max(int(checksum_asset.get("size") or 0), 1)
+    combined_total = bundle_declared + checksum_declared
+
+    def bundle_progress(downloaded, total, speed, remaining):
+        if progress_callback:
+            combined_remaining = remaining
+            if combined_remaining is not None:
+                combined_remaining += int(checksum_declared / speed) if speed > 0 else 0
+            progress_callback(downloaded, combined_total, speed, combined_remaining)
+
+    def checksum_progress(downloaded, total, speed, remaining):
+        if progress_callback:
+            progress_callback(bundle_declared + downloaded, combined_total, speed, remaining)
+
+    try:
+        _download(_asset_url(release, BUNDLE_NAME), bundle, max_bytes=MAX_BUNDLE_SIZE,
+                  progress_callback=bundle_progress)
+        _download(_asset_url(release, CHECKSUM_NAME), checksum, max_bytes=16_384,
+                  progress_callback=checksum_progress)
+        line = checksum.read_text(encoding="utf-8", errors="replace").strip().split()
+        if not line or not re.fullmatch(r"[a-fA-F0-9]{64}", line[0]):
+            raise UpdateError("ملف التحقق SHA-256 للإصدار غير صالح.")
+        hasher = hashlib.sha256()
+        with bundle.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                hasher.update(chunk)
+        digest = hasher.hexdigest()
+        if digest.lower() != line[0].lower():
+            raise UpdateError("فشل التحقق من سلامة الحزمة (SHA-256 لا يطابق). أُلغي التحديث.")
+        _validate_bundle(bundle)
+        bundled_version = _read_bundle_version(bundle)
+        if bundled_version != str(release.get("version") or "").removeprefix("v"):
+            raise UpdateError("رقم الإصدار داخل الحزمة لا يطابق إصدار GitHub؛ أُلغي التحديث.")
+        return bundle
+    except Exception:
+        shutil.rmtree(work, ignore_errors=True)
+        raise
 
 
 def read_bundle_version(bundle: Path) -> str:
@@ -247,23 +295,33 @@ def launch_staged_updater(bundle: Path, install_dir: Path, manager_pid: int,
                           expected_version: str) -> subprocess.Popen:
     entries = _validate_bundle(bundle)
     if _read_bundle_version(bundle) != expected_version.removeprefix("v"):
-        raise UpdateError("رقم الإصدار في الحزمة لا يطابق الإصدار الذي أُعلن عنه على GitHub.")
+        raise UpdateError("رقم الإصدار في الحزمة لا يطابق الإصدار الذي أعلن عنه على GitHub.")
+
     stage = Path(tempfile.mkdtemp(prefix="MarzouqiFlix-installer-"))
-    updater_path = stage / UPDATER_EXE
-    with zipfile.ZipFile(bundle) as archive:
-        info = next(item for item in entries if item.filename == UPDATER_EXE)
-        with archive.open(info) as source, updater_path.open("wb") as target:
-            shutil.copyfileobj(source, target)
-    if os.name == "nt":
-        updater_path.chmod(0o700)
-        flags = getattr(subprocess, "DETACHED_PROCESS", 0x00000008) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200)
-    else:
-        flags = 0
-    return subprocess.Popen(
-        [str(updater_path), "--install", "--archive", str(bundle), "--target-dir", str(install_dir),
-         "--wait-pid", str(manager_pid), "--expected-version", expected_version.removeprefix("v")],
-        cwd=str(stage), close_fds=True, creationflags=flags,
-    )
+    try:
+        updater_path = stage / UPDATER_EXE
+        with zipfile.ZipFile(bundle) as archive:
+            info = next(item for item in entries if item.filename == UPDATER_EXE)
+            with archive.open(info) as source, updater_path.open("wb") as target:
+                shutil.copyfileobj(source, target)
+
+        if os.name == "nt":
+            updater_path.chmod(0o700)
+            flags = getattr(subprocess, "DETACHED_PROCESS", 0x00000008) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200)
+        else:
+            flags = 0
+
+        process = subprocess.Popen(
+            [str(updater_path), "--install", "--archive", str(bundle), "--target-dir", str(install_dir),
+             "--wait-pid", str(manager_pid), "--expected-version", expected_version.removeprefix("v")],
+            cwd=str(stage), close_fds=True, creationflags=flags,
+        )
+        return process
+    except Exception:
+        shutil.rmtree(stage, ignore_errors=True)
+        if bundle.parent.name.startswith("MarzouqiFlix-update-"):
+            shutil.rmtree(bundle.parent, ignore_errors=True)
+        raise
 
 
 def _log_update(root: Path, message: str) -> None:
@@ -394,6 +452,17 @@ def apply_update(bundle: Path, install_dir: Path, wait_pid: int, expected_versio
         raise
     finally:
         shutil.rmtree(stage, ignore_errors=True)
+        if bundle.parent.name.startswith("MarzouqiFlix-update-"):
+            shutil.rmtree(bundle.parent, ignore_errors=True)
+
+
+def _write_completion_marker(install_dir: Path, version: str) -> None:
+    marker = install_dir / "logs" / "update-completion.json"
+    _write_json_atomic(marker, {
+        "status": "success",
+        "version": version.removeprefix("v"),
+        "completed_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+    })
 
 
 def _main() -> int:
@@ -406,6 +475,7 @@ def _main() -> int:
     args = parser.parse_args()
     try:
         apply_update(args.archive, args.target_dir, args.wait_pid, args.expected_version)
+        _write_completion_marker(args.target_dir, args.expected_version)
         return 0
     except Exception as exc:
         _log_update(args.target_dir, f"ERROR {exc}")

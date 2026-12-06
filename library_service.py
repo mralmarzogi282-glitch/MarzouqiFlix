@@ -17,6 +17,7 @@ import logging
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable
+from contextlib import contextmanager
 from tmdb_service import TMDBClient, TMDBError
 
 logger = logging.getLogger(__name__)
@@ -40,17 +41,16 @@ NOISE_RE = re.compile(
 )
 
 
-def _connect(db_path: str) -> sqlite3.Connection:
-    """Open a SQLite connection tuned for concurrent access (WAL + busy timeout).
-
-    The scanner runs in background threads alongside the Flask request threads,
-    so without WAL and a busy timeout concurrent writers fail with
-    "database is locked".
-    """
+@contextmanager
+def _connect(db_path: str):
+    """Open and always close a SQLite connection tuned for concurrent access."""
     conn = sqlite3.connect(db_path, timeout=30)
-    conn.execute("PRAGMA busy_timeout=30000")
-    conn.execute("PRAGMA journal_mode=WAL")
-    return conn
+    try:
+        conn.execute("PRAGMA busy_timeout=30000")
+        conn.execute("PRAGMA journal_mode=WAL")
+        yield conn
+    finally:
+        conn.close()
 
 
 def _columns(conn: sqlite3.Connection, table: str) -> set[str]:
@@ -90,6 +90,8 @@ def init_library_schema(db_path: str) -> None:
         if "source_mtime" not in columns:
             conn.execute("ALTER TABLE content_items ADD COLUMN source_mtime REAL")
         for column, declaration in (
+            ("added_at", "TEXT"),
+            ("uploaded_at", "TEXT"),
             ("tmdb_id", "INTEGER"),
             ("tmdb_media_type", "TEXT"),
             ("tmdb_collection_id", "INTEGER"),
@@ -627,6 +629,12 @@ def scan_library(
     result = {"status": "completed", "phase": "done", "found": found, "processed": found,
               "added": added, "updated": updated, "removed": removed,
               "tmdb_enriched": tmdb_enriched, "tmdb_failures": tmdb_failures, "finished_at": now}
+    try:
+        from media_metadata_service import sync_library_sidecars
+        result["sidecar_sync"] = sync_library_sidecars(db_path, library_id, posters_dir=posters_dir)
+    except Exception as exc:
+        logger.warning("Sidecar metadata sync failed for library %s: %s", library_id, exc, exc_info=True)
+        result["sidecar_sync"] = {"status": "failed", "errors": [str(exc)]}
     progress(result)
     return result
 

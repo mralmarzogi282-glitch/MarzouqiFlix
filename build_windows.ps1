@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference = "Stop"
 $Version = $Version.Trim().TrimStart("v")
 if ($Version -notmatch '^\d+\.\d+\.\d+(\.\d+)?$') {
-    throw "Version must use stable MAJOR.MINOR.PATCH[.REVISION] format (for example 1.0.0.2)."
+    throw "Version must use stable MAJOR.MINOR.PATCH[.REVISION] format (for example 1.0.0.5)."
 }
 
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -28,12 +28,22 @@ if ($LASTEXITCODE -ne 0) { throw "Installing Windows build requirements failed."
 
 Remove-Item -Recurse -Force (Join-Path $Root "build") -ErrorAction SilentlyContinue
 Remove-Item -Recurse -Force (Join-Path $Root "dist") -ErrorAction SilentlyContinue
-Remove-Item -Force (Join-Path $Root "MarzouqiFlix.spec") -ErrorAction SilentlyContinue
+if (-not (Test-Path (Join-Path $Root "MarzouqiFlix.spec"))) { throw "Missing unified build specification: MarzouqiFlix.spec" }
 Remove-Item -Force (Join-Path $Root "MarzouqiFlix_Updater.spec") -ErrorAction SilentlyContinue
 
 $CommonData = @(
     "--add-data", "templates;templates",
     "--add-data", "static;static",
+    "--add-data", "tools/ffmpeg/LICENSE.txt;tools/ffmpeg",
+    "--add-binary", "tools/ffmpeg/bin/ffmpeg.exe;tools/ffmpeg/bin",
+    "--add-binary", "tools/ffmpeg/bin/ffprobe.exe;tools/ffmpeg/bin",
+    "--add-binary", "tools/ffmpeg/bin/avcodec-63.dll;tools/ffmpeg/bin",
+    "--add-binary", "tools/ffmpeg/bin/avdevice-63.dll;tools/ffmpeg/bin",
+    "--add-binary", "tools/ffmpeg/bin/avfilter-12.dll;tools/ffmpeg/bin",
+    "--add-binary", "tools/ffmpeg/bin/avformat-63.dll;tools/ffmpeg/bin",
+    "--add-binary", "tools/ffmpeg/bin/avutil-61.dll;tools/ffmpeg/bin",
+    "--add-binary", "tools/ffmpeg/bin/swresample-7.dll;tools/ffmpeg/bin",
+    "--add-binary", "tools/ffmpeg/bin/swscale-10.dll;tools/ffmpeg/bin",
     "--collect-all", "pywebpush",
     "--collect-all", "PIL",
     "--collect-data", "certifi",
@@ -42,11 +52,7 @@ $CommonData = @(
     "--hidden-import", "pystray._win32"
 )
 
-pyinstaller --noconfirm --clean --onefile --windowed `
-    --name MarzouqiFlix `
-    --icon "static/img/MarzouqiFlix.ico" `
-    @CommonData `
-    desktop_manager.py
+pyinstaller --noconfirm --clean MarzouqiFlix.spec
 if ($LASTEXITCODE -ne 0) { throw "Building MarzouqiFlix.exe failed." }
 
 pyinstaller --noconfirm --clean --onefile --windowed `
