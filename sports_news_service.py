@@ -3,7 +3,6 @@
 Only article metadata and short excerpts are returned; every item links back
  to the publisher. No third-party API credentials are used by this module.
 """
-from datetime import datetime, timezone
 from html.parser import HTMLParser
 import logging
 import threading
@@ -11,6 +10,8 @@ import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlsplit
 from urllib.request import Request, urlopen
+
+from local_time import yemen_now
 
 SOURCE_URL = "https://www.aljazeera.net/sport"
 SOURCE_HOST = "www.aljazeera.net"
@@ -161,7 +162,7 @@ def get_sports_news(force_refresh=False):
             payload = {
                 "source": "الجزيرة نت – رياضة",
                 "source_url": SOURCE_URL,
-                "updated_at": datetime.now(timezone.utc).isoformat(),
+                "updated_at": yemen_now().isoformat(timespec="seconds"),
                 "items": items,
                 "stale": False,
             }

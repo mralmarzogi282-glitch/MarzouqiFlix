@@ -9,10 +9,10 @@ import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
-from zoneinfo import ZoneInfo
+from local_time import to_yemen, yemen_now
 
 BASE_URL = "https://sportapi.ai/api"
-YEMEN_TZ = ZoneInfo("Asia/Aden")
+
 logger = logging.getLogger("MarzouqiFlix")
 _lock = threading.RLock()
 _cache = {}
@@ -132,7 +132,7 @@ def _freshness(path):
     if path.startswith("fixtures/date/"):
         try:
             match_date = date.fromisoformat(path.rsplit("/", 1)[-1])
-            return 60 if match_date == datetime.now(YEMEN_TZ).date() else 15 * 60
+            return 60 if match_date == yemen_now().date() else 15 * 60
         except ValueError:
             return 5 * 60
     if "/topscorers" in path or path.startswith("standings/"):
@@ -276,13 +276,13 @@ def normalize_fixture(row):
     try:
         moment = datetime.fromisoformat(kickoff.replace("Z", "+00:00"))
         if moment.tzinfo is None:
-            moment = moment.replace(tzinfo=ZoneInfo("Europe/Paris"))
-        moment_yemen = moment.astimezone(YEMEN_TZ)
-        date_yemen = moment_yemen.date().isoformat()
-        time_yemen = moment_yemen.strftime("%H:%M")
+            moment = moment.replace(tzinfo=timezone.utc)
+        moment_local = to_yemen(moment)
+        date_local = moment_local.date().isoformat()
+        time_local = moment_local.strftime("%H:%M")
     except (ValueError, OverflowError):
-        date_yemen = str(row.get("date") or "")
-        time_yemen = "—"
+        date_local = str(row.get("date") or "")
+        time_local = "—"
     league_id = row.get("league_id")
     try:
         league_id = int(league_id)
@@ -306,11 +306,11 @@ def normalize_fixture(row):
         "date": kickoff,
         "utcDate": kickoff,
         "kickoff_utc": kickoff,
-        "day": date_yemen,
-        "kickoff": time_yemen,
-        "localDate": date_yemen,
-        "localTime": time_yemen,
-        "time": time_yemen,
+        "day": date_local,
+        "kickoff": time_local,
+        "localDate": date_local,
+        "localTime": time_local,
+        "time": time_local,
         "home": home,
         "away": away,
         "homeLogo": home_logo,

@@ -2,6 +2,7 @@
 <html dir="rtl" lang="ar">
 <head>
   <meta charset="UTF-8" />
+  <meta name="csrf-token" content="{{ csrf_token }}">
   <meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover" />
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -304,6 +305,7 @@
       return `/media/${videoPath.split('/').map(encodeURIComponent).join('/')}`;
     }
 
+    let activeFlvInstance = null;
     let activeHlsInstance = null;
     let playerLoadGeneration = 0;
     let hlsLibraryPromise = null;
@@ -319,6 +321,21 @@
         document.head.appendChild(script);
       });
       return hlsLibraryPromise;
+    }
+
+    let flvLibraryPromise = null;
+    function ensureFlvLibrary() {
+      if (window.flvjs) return Promise.resolve(window.flvjs);
+      if (flvLibraryPromise) return flvLibraryPromise;
+      flvLibraryPromise = new Promise(resolve => {
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/flv.js@1.6.2/dist/flv.min.js';
+        script.async = true;
+        script.onload = () => resolve(window.flvjs || null);
+        script.onerror = () => { flvLibraryPromise = null; resolve(null); };
+        document.head.appendChild(script);
+      });
+      return flvLibraryPromise;
     }
 
     async function initiateDownload(videoUrl, title) {
@@ -356,7 +373,14 @@
         activeHlsInstance.destroy();
         activeHlsInstance = null;
       }
+      if (activeFlvInstance) {
+        activeFlvInstance.destroy();
+        activeFlvInstance = null;
+      }
       const videoUrl = getVideoUrl(item.video_path || item.video);
+      const sourceExtension = String(item.video_path || item.video || '').split('?')[0].toLowerCase().match(/\.([^.]+)$/)?.[1] || '';
+      const isTransportStream = sourceExtension === 'ts';
+      const isLegacyContainer = ['flv', 'ts', 'avi', 'mkv'].includes(sourceExtension);
       if (!videoUrl) {
         document.getElementById('watch-content').innerHTML = `<p class="error-message">رابط الفيديو غير متوفر</p>`;
         return;
@@ -364,19 +388,61 @@
 
       let subtitleTracks = [];
       let hlsManifestUrl = null;
-      if (Number.isInteger(Number(item.id)) && Number(item.id) > 0) {
+      const subtitlePreparation = (async () => {
+        if (!Number.isInteger(Number(item.id)) || Number(item.id) <= 0) return [];
+        try {
+          const response = await fetch(`/api/content/${Number(item.id)}/subtitles`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+          if (!response.ok) return [];
+          const tracks = await response.json();
+          return Array.isArray(tracks) ? tracks.filter(track => track && typeof track.url === 'string' && typeof track.label === 'string' && typeof track.language === 'string') : [];
+        } catch (_) { return []; }
+      })();
+      // يبدأ المصدر الأصلي فورًا؛ يُحضّر HLS بالتوازي ويستخدم كخيار احتياطي عند تعذر التشغيل المباشر.
+      const playbackPreparation = (async () => {
+        if (!Number.isInteger(Number(item.id)) || Number(item.id) <= 0) return;
         const contentId = Number(item.id);
-        const [subtitleResult, hlsResult] = await Promise.allSettled([
-          fetch(`/api/content/${contentId}/subtitles`, { credentials: 'same-origin' }).then(response => response.ok ? response.json() : []),
-          fetch(`/api/content/${contentId}/hls`, { credentials: 'same-origin' }).then(response => response.ok ? response.json() : null),
-        ]);
-        if (subtitleResult.status === 'fulfilled' && Array.isArray(subtitleResult.value)) {
-          subtitleTracks = subtitleResult.value.filter(track => track && typeof track.url === 'string' && typeof track.label === 'string' && typeof track.language === 'string');
+        let hlsStatus = null;
+        try {
+          const hlsResponse = await fetch(`/api/content/${contentId}/hls`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+          hlsStatus = hlsResponse.ok ? await hlsResponse.json().catch(() => null) : null;
+        } catch (_) {}
+        if (generation !== playerLoadGeneration) return;
+        if (hlsStatus?.status === 'ready' && typeof hlsStatus.manifest_url === 'string') {
+          hlsManifestUrl = hlsStatus.manifest_url;
+          return;
         }
-        if (hlsResult.status === 'fulfilled' && hlsResult.value?.status === 'ready' && typeof hlsResult.value.manifest_url === 'string') {
-          hlsManifestUrl = hlsResult.value.manifest_url;
+        try {
+          const playbackResponse = await fetch(`/api/content/${contentId}/playback`, { credentials: 'same-origin' });
+          const playbackInfo = playbackResponse.ok ? await playbackResponse.json().catch(() => null) : null;
+          const candidate = playbackInfo?.playback_candidate;
+          if (candidate !== 'hls_remux_candidate' && candidate !== 'hls_transcode_candidate') return;
+          const startResponse = await fetch(`/api/content/${contentId}/hls/start`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]')?.content || '' },
+          });
+          const startJob = startResponse.ok ? await startResponse.json().catch(() => null) : null;
+          if (startJob?.status === 'ready' && typeof startJob.manifest_url === 'string') {
+            hlsManifestUrl = startJob.manifest_url;
+            return;
+          }
+          if (!startJob?.job_id) return;
+          // حد انتظار 6 دقائق؛ المشغل ظاهر ويظل المصدر المباشر متاحًا أثناء التجهيز.
+          for (let attempt = 0; attempt < 180; attempt++) {
+            if (generation !== playerLoadGeneration) return;
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            const statusResponse = await fetch(`/api/content/${contentId}/hls/status/${encodeURIComponent(startJob.job_id)}`, { credentials: 'same-origin' });
+            const statusJob = statusResponse.ok ? await statusResponse.json().catch(() => null) : null;
+            if (statusJob?.status === 'ready' && typeof statusJob.manifest_url === 'string') {
+              hlsManifestUrl = statusJob.manifest_url;
+              return;
+            }
+            if (statusJob?.status === 'failed' || statusJob?.status === 'canceled') return;
+          }
+        } catch (error) {
+          console.warn('تعذر تجهيز HLS؛ سيُجرّب التشغيل المباشر:', error);
         }
-      }
+      })();
       if (generation !== playerLoadGeneration) return;
       const poster = getPoster(item);
       const title = item.episode_title || item.title || 'بدون عنوان';
@@ -414,7 +480,7 @@
       const captionsButton = document.getElementById('captionsBtn');
       const qualityToolbar = document.getElementById('watchQualityControl');
       const qualitySelect = document.getElementById('watchQualitySelect');
-      const nativeTracks = Array.from(video.textTracks).filter(track => track.kind === 'subtitles');
+      let nativeTracks = Array.from(video.textTracks).filter(track => track.kind === 'subtitles');
       const syncCaptionsButton = () => {
         const enabled = nativeTracks.some(track => track.mode === 'showing');
         captionsButton.setAttribute('aria-pressed', enabled ? 'true' : 'false');
@@ -422,6 +488,22 @@
         captionsButton.innerHTML = `<i class="fas fa-closed-captioning" aria-hidden="true"></i> ${enabled ? 'إيقاف الترجمة' : 'تشغيل الترجمة'}`;
       };
       video.textTracks.addEventListener('change', syncCaptionsButton);
+      subtitlePreparation.then(tracks => {
+        if (generation !== playerLoadGeneration || !video.isConnected) return;
+        subtitleTracks = tracks;
+        subtitleTracks.forEach(track => {
+          const element = document.createElement('track');
+          element.kind = 'subtitles';
+          element.src = track.url;
+          element.srclang = track.language || 'und';
+          element.label = track.label;
+          if (track.default) element.default = true;
+          video.appendChild(element);
+        });
+        nativeTracks = Array.from(video.textTracks).filter(track => track.kind === 'subtitles');
+        captionsButton.disabled = nativeTracks.length === 0;
+        syncCaptionsButton();
+      });
       captionsButton.addEventListener('click', () => {
         const isShowing = nativeTracks.some(track => track.mode === 'showing');
         if (isShowing) {
@@ -434,6 +516,9 @@
       });
       syncCaptionsButton();
       let usingHlsPlayback = false;
+      let directSourceFailed = false;
+      let fallbackAttachInProgress = false;
+      let hlsFallbackAttached = false;
       const useDirectSource = () => {
         if (activeHlsInstance) {
           activeHlsInstance.destroy();
@@ -449,6 +534,7 @@
           useDirectSource();
           return;
         }
+        directSourceFailed = true;
         let notice = document.getElementById('codecNotice');
         if (!notice) {
           notice = document.createElement('p');
@@ -457,7 +543,8 @@
           notice.style.cssText = 'margin:12px 0;padding:14px;border:1px solid rgba(255,159,28,.35);border-radius:10px;color:#f2d6a2;background:#21180d;line-height:1.7';
           video.closest('.video-wrapper').after(notice);
         }
-        notice.textContent = 'قد لا يدعم متصفح هذا الجهاز ترميز هذا الملف. جرّب فتح التطبيق بمتصفح حديث أو استخدم زر «تنزيل» لتشغيله بمشغل وسائط خارجي.';
+        notice.textContent = isLegacyContainer ? `هذا الملف (${sourceExtension.toUpperCase()}) يحتاج إلى مشغل وسائط خارجي أو حزمة HLS متاحة. لم يتم تعديل الملف الأصلي أو تحويله تلقائياً؛ استخدم زر «تنزيل» لتشغيله بمشغل مثل VLC أو MPV.` : 'قد لا يدعم متصفح هذا الجهاز ترميز هذا الملف. جرّب فتح التطبيق بمتصفح حديث أو استخدم زر «تنزيل» لتشغيله بمشغل وسائط خارجي.';
+        attachPlaybackSource();
       });
       const resetQualityToolbar = () => {
         qualitySelect.replaceChildren(new Option('تلقائي', '-1'));
@@ -479,63 +566,79 @@
         qualityToolbar.hidden = false;
       };
       const attachPlaybackSource = async () => {
+        if (fallbackAttachInProgress || hlsFallbackAttached || generation !== playerLoadGeneration) return;
+        fallbackAttachInProgress = true;
         resetQualityToolbar();
-        if (!hlsManifestUrl) {
-          useDirectSource();
-          return;
-        }
-        const nativeHls = video.canPlayType('application/vnd.apple.mpegurl');
-        if (nativeHls && 'ManagedMediaSource' in window) {
-          usingHlsPlayback = true;
-          video.src = hlsManifestUrl;
-          video.load();
-          return;
-        }
-        const HlsLibrary = await ensureHlsLibrary();
-        if (generation !== playerLoadGeneration) return;
-        if (HlsLibrary && HlsLibrary.isSupported()) {
-          const hls = new HlsLibrary({
-            startLevel: 0,
-            capLevelToPlayerSize: true,
-            abrEwmaDefaultEstimate: 500000,
-            maxBufferLength: 24,
-            backBufferLength: 30,
-          });
-          activeHlsInstance = hls;
-          usingHlsPlayback = true;
-          let networkRetried = false;
-          let mediaRecovered = false;
-          hls.on(HlsLibrary.Events.ERROR, (_event, data) => {
-            if (!data.fatal) return;
-            if (data.type === HlsLibrary.ErrorTypes.NETWORK_ERROR && !networkRetried) {
-              networkRetried = true;
-              hls.startLoad();
+        try {
+          await playbackPreparation;
+          if (generation !== playerLoadGeneration || !directSourceFailed) return;
+          if (!hlsManifestUrl) {
+            if (sourceExtension === 'flv') {
+              const FlvLibrary = await ensureFlvLibrary();
+              if (generation !== playerLoadGeneration) return;
+              if (FlvLibrary && FlvLibrary.isSupported()) {
+                const flvPlayer = FlvLibrary.createPlayer({ type: 'flv', url: videoUrl });
+                activeFlvInstance = flvPlayer;
+                hlsFallbackAttached = true;
+                flvPlayer.attachMediaElement(video);
+                flvPlayer.load();
+                return;
+              }
               return;
             }
-            if (data.type === HlsLibrary.ErrorTypes.MEDIA_ERROR && !mediaRecovered) {
-              mediaRecovered = true;
-              hls.recoverMediaError();
-              return;
-            }
-            if (activeHlsInstance === hls) useDirectSource();
-          });
-          hls.on(HlsLibrary.Events.MANIFEST_PARSED, () => populateQualityToolbar(hls));
-          qualitySelect.addEventListener('change', () => {
-            const level = Number(qualitySelect.value);
-            hls.currentLevel = Number.isInteger(level) ? level : -1;
-          });
-          hls.attachMedia(video);
-          hls.loadSource(hlsManifestUrl);
-          return;
+            return;
+          }
+          const nativeHls = video.canPlayType('application/vnd.apple.mpegurl');
+          if (nativeHls) {
+            hlsFallbackAttached = true;
+            usingHlsPlayback = true;
+            video.src = hlsManifestUrl;
+            video.load();
+            return;
+          }
+          const HlsLibrary = await ensureHlsLibrary();
+          if (generation !== playerLoadGeneration) return;
+          if (HlsLibrary && HlsLibrary.isSupported()) {
+            const hls = new HlsLibrary({ startLevel: 0, capLevelToPlayerSize: true, abrEwmaDefaultEstimate: 500000, maxBufferLength: 24, backBufferLength: 30 });
+            activeHlsInstance = hls;
+            usingHlsPlayback = true;
+            hlsFallbackAttached = true;
+            let networkRetried = false;
+            let mediaRecovered = false;
+            hls.on(HlsLibrary.Events.ERROR, (_event, data) => {
+              if (!data.fatal) return;
+              if (data.type === HlsLibrary.ErrorTypes.NETWORK_ERROR && !networkRetried) {
+                networkRetried = true;
+                hls.startLoad();
+                return;
+              }
+              if (data.type === HlsLibrary.ErrorTypes.MEDIA_ERROR && !mediaRecovered) {
+                mediaRecovered = true;
+                hls.recoverMediaError();
+                return;
+              }
+              if (activeHlsInstance === hls) useDirectSource();
+            });
+            hls.on(HlsLibrary.Events.MANIFEST_PARSED, () => populateQualityToolbar(hls));
+            qualitySelect.addEventListener('change', () => {
+              const level = Number(qualitySelect.value);
+              hls.currentLevel = Number.isInteger(level) ? level : -1;
+            });
+            hls.attachMedia(video);
+            hls.loadSource(hlsManifestUrl);
+            return;
+          }
+          if (nativeHls) {
+            hlsFallbackAttached = true;
+            usingHlsPlayback = true;
+            video.src = hlsManifestUrl;
+            video.load();
+          }
+        } finally {
+          fallbackAttachInProgress = false;
         }
-        if (nativeHls) {
-          usingHlsPlayback = true;
-          video.src = hlsManifestUrl;
-          video.load();
-          return;
-        }
-        useDirectSource();
       };
+      useDirectSource();
       attachPlaybackSource();
       const viewKey = `viewed_${item.id}`;
       const viewCounter = document.getElementById('viewCount');
@@ -553,11 +656,11 @@
           .catch(() => {});
       }
 
-      const saved = localStorage.getItem(progressKey);
-      if (saved) {
-        const p = JSON.parse(saved);
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem(progressKey) || 'null'); } catch (_) {}
+      if (saved && Number.isFinite(Number(saved.currentTime))) {
         video.addEventListener('loadedmetadata', () => {
-          if (p.currentTime < video.duration) video.currentTime = p.currentTime;
+          if (Number(saved.currentTime) >= 0 && Number(saved.currentTime) < video.duration) video.currentTime = Number(saved.currentTime);
         });
       }
 
@@ -565,12 +668,12 @@
         if (video.duration > 0) {
           const percent = (video.currentTime / video.duration) * 100;
           progressFill.style.width = `${percent}%`;
-          localStorage.setItem(progressKey, JSON.stringify({ currentTime: video.currentTime }));
+          try { localStorage.setItem(progressKey, JSON.stringify({ currentTime: video.currentTime })); } catch (_) {}
         }
       });
 
       video.addEventListener('ended', () => {
-        localStorage.removeItem(progressKey);
+        try { localStorage.removeItem(progressKey); } catch (_) {}
       });
 
       document.getElementById('downloadBtn').onclick = () => initiateDownload(videoUrl, displayTitle);
@@ -593,7 +696,8 @@
     function groupEpisodesBySeason(episodes) {
       const seasons = {};
       episodes.forEach((ep, index) => {
-        const season = Number(ep.season_number) || 1;
+        const seasonValue = Number(ep.season_number);
+        const season = Number.isFinite(seasonValue) && seasonValue >= 0 ? seasonValue : 1;
         if (!seasons[season]) {
           seasons[season] = { id: season, title: `الموسم ${season}`, episodes: [] };
         }
@@ -802,16 +906,25 @@
     // ===== التحميل الرئيسي =====
     async function fetchWatchData() {
       const id = window.location.pathname.split('/').pop();
-      if (!id) {
+      if (!/^\d+$/.test(id || '')) {
         document.getElementById('watch-content').innerHTML = `<p class="error-message">معرّف غير صالح</p>`;
         return;
       }
       document.getElementById('detailsLink').href = `/details/${encodeURIComponent(id)}`;
 
       try {
-        const res = await fetch(`/api/content/${id}`);
-        if (!res.ok) throw new Error('المحتوى غير موجود');
-        const item = await res.json();
+        const res = await fetch(`/api/content/${encodeURIComponent(id)}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+        let item = null;
+        try { item = await res.json(); } catch (_) {}
+        if (!res.ok) {
+          const message = res.status === 401
+            ? 'يلزم تسجيل الدخول للوصول إلى هذا المحتوى.'
+            : res.status === 404
+              ? 'المحتوى غير موجود أو لم يعد متاحًا في المكتبة.'
+              : item?.error || `تعذر تحميل المحتوى (HTTP ${res.status}).`;
+          throw new Error(message);
+        }
+        if (!item || typeof item !== 'object') throw new Error('استجابة بيانات المحتوى غير صالحة.');
 
         const episodesPanel = document.getElementById('episodesPanel');
         const contentType = (item.type || '').trim();
@@ -828,8 +941,8 @@
               id: item.id,
               title: item.episode_title || item.title || 'الحلقة 1',
               episode_title: item.episode_title,
-              season_number: item.season_number || 1,
-              episode_number: item.episode_number || 1,
+              season_number: item.season_number ?? 1,
+              episode_number: item.episode_number ?? 1,
               video: item.video,
               mime_type: item.mime_type,
               poster: item.poster,

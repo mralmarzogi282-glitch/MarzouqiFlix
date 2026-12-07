@@ -12,6 +12,7 @@ import sys
 import tempfile
 import uuid
 from pathlib import Path
+import threading
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
@@ -28,14 +29,55 @@ class TranscodeError(RuntimeError):
     """A recoverable setup, probe, or ffmpeg failure."""
 
 
+def _wait_for_process(process, cancel_event: threading.Event | None) -> int:
+    if cancel_event is None:
+        return process.wait()
+    while process.poll() is None:
+        if cancel_event.is_set():
+            process.terminate()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=10)
+            raise TranscodeError("Conversion canceled")
+        try:
+            process.wait(timeout=0.25)
+        except subprocess.TimeoutExpired:
+            continue
+    return process.wait()
+
+
 def _tool_path(name: str) -> str:
-    value = shutil.which(name)
-    if not value:
-        raise TranscodeError(f"Required executable not found on PATH: {name}")
-    return value
+    env_name = "MARZOUQIFLIX_FFMPEG_PATH" if name == "ffmpeg" else "MARZOUQIFLIX_FFPROBE_PATH"
+    configured = os.environ.get(env_name, "").strip()
+    if configured and Path(configured).is_file():
+        return configured
+
+    executable_names = (name + ".exe", name)
+    if name == "ffmpeg":
+        relative_dirs = (
+            Path("tools") / "ffmpeg" / "bin",
+            Path("tools") / "ffmpeg" / "ffmpeg-n9.1-latest-win64-lgpl-shared-9.1" / "bin",
+            Path(),
+        )
+    else:
+        relative_dirs = (
+            Path("tools") / "ffmpeg" / "bin",
+            Path("tools") / "ffmpeg" / "ffmpeg-n9.1-latest-win64-lgpl-shared-9.1" / "bin",
+            Path(),
+        )
+    roots = [PROJECT_ROOT]
+    if getattr(sys, "frozen", False):
+        roots.insert(0, Path(getattr(sys, "_MEIPASS", ".")))
+    candidates = [root / relative_dir / executable for root in roots for relative_dir in relative_dirs for executable in executable_names]
+    for candidate in candidates:
+        if candidate.is_file():
+            return str(candidate)
+    raise TranscodeError(f"Bundled executable not found: {name}; expected it under tools/ffmpeg/bin")
 
 
-def _check_libx264(ffmpeg: str) -> None:
+def _h264_encoder(ffmpeg: str) -> str:
     result = subprocess.run(
         [ffmpeg, "-hide_banner", "-encoders"],
         check=False,
@@ -44,11 +86,15 @@ def _check_libx264(ffmpeg: str) -> None:
         text=True,
         encoding="utf-8",
         errors="replace",
+        timeout=30,
     )
     if result.returncode != 0:
         raise TranscodeError("Could not inspect ffmpeg encoders")
-    if not re.search(r"(?m)^\s*V\S*\s+libx264(?:\s|$)", result.stdout):
-        raise TranscodeError("This ffmpeg build does not provide the required libx264 encoder")
+    if re.search(r"(?m)^\s*V\S*\s+libx264(?:\s|$)", result.stdout):
+        return "libx264"
+    if re.search(r"(?m)^\s*V\S*\s+libopenh264(?:\s|$)", result.stdout):
+        return "libopenh264"
+    raise TranscodeError("This ffmpeg build does not provide libx264 or libopenh264")
 
 
 def _probe(ffprobe: str, source: str) -> tuple[int, bool]:
@@ -60,6 +106,7 @@ def _probe(ffprobe: str, source: str) -> tuple[int, bool]:
         text=True,
         encoding="utf-8",
         errors="replace",
+        timeout=30,
     )
     if result.returncode != 0:
         raise TranscodeError(f"ffprobe could not read the source: {result.stderr.strip()}")
@@ -106,6 +153,7 @@ def _ffmpeg_command(
     output_dir: Path,
     renditions: list[tuple[str, int]],
     has_audio: bool,
+    h264_encoder: str,
 ) -> list[str]:
     filters: list[str] = []
     if len(renditions) == 1:
@@ -136,7 +184,7 @@ def _ffmpeg_command(
             var_map.append(f"v:{index}")
         args.extend(
             [
-                f"-c:v:{index}", "libx264",
+                f"-c:v:{index}", h264_encoder,
                 f"-preset:v:{index}", "medium",
                 f"-pix_fmt:v:{index}", "yuv420p",
                 f"-b:v:{index}", str(VIDEO_BITRATES.get(_height, 350_000)),
@@ -164,7 +212,6 @@ def _ffmpeg_command(
             "-hls_flags", "independent_segments",
             "-hls_allow_cache", "1",
             "-hls_segment_filename", str(output_dir / "v%v" / "segment_%05d.ts"),
-            "-master_pl_name", "master.m3u8",
             "-var_stream_map", " ".join(var_map),
             str(output_dir / "v%v" / "variant.m3u8"),
         ]
@@ -193,10 +240,9 @@ def _publish(temp_dir: Path, final_dir: Path) -> None:
         shutil.rmtree(backup, ignore_errors=True)
 
 
-def transcode(content_id: int, db_path: str | None = None) -> dict[str, str | None]:
+def transcode(content_id: int, db_path: str | None = None, cancel_event: threading.Event | None = None) -> dict[str, str | None]:
     ffmpeg = _tool_path("ffmpeg")
     ffprobe = _tool_path("ffprobe")
-    _check_libx264(ffmpeg)
 
     source = hls_service.get_source_path(content_id, db_path)
     if source is None:
@@ -208,19 +254,33 @@ def transcode(content_id: int, db_path: str | None = None) -> dict[str, str | No
     if hls_service.is_hls_output_complete(final_dir):
         return {"status": "ready", "manifest_url": hls_service.get_hls_status(content_id, db_path=db_path)["manifest_url"]}
 
+    media = _probe_media(ffprobe, source)
     source_height, has_audio = _probe(ffprobe, source)
-    renditions = _renditions(source_height)
     final_dir.parent.mkdir(parents=True, exist_ok=True)
     temp_dir = Path(tempfile.mkdtemp(prefix=f".{final_dir.name}.tmp-", dir=final_dir.parent))
     try:
-        for index in range(len(renditions)):
-            (temp_dir / f"v{index}").mkdir()
-        command = _ffmpeg_command(ffmpeg, source, temp_dir, renditions, has_audio)
-        completed = subprocess.run(command, check=False)
-        if completed.returncode != 0:
-            raise TranscodeError(f"ffmpeg exited with status {completed.returncode}")
+        if _can_remux(media):
+            (temp_dir / "v0").mkdir()
+            command = _remux_command(ffmpeg, source, temp_dir, has_audio)
+        else:
+            encoder = _h264_encoder(ffmpeg)
+            renditions = _renditions(source_height)
+            for index in range(len(renditions)):
+                (temp_dir / f"v{index}").mkdir()
+            command = _ffmpeg_command(ffmpeg, source, temp_dir, renditions, has_audio, encoder)
+        process = subprocess.Popen(command, stdin=subprocess.DEVNULL)
+        return_code = _wait_for_process(process, cancel_event)
+        if return_code != 0:
+            raise TranscodeError(f"ffmpeg exited with status {return_code}")
         if hls_service.source_version_key(source) != original_key:
             raise TranscodeError("Source changed during transcoding; refusing to publish a stale package")
+        if _can_remux(media):
+            (temp_dir / "master.m3u8").write_text(
+                "#EXTM3U\n#EXT-X-VERSION:6\n#EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION="
+                + f"{media.get('width', 0)}x{media.get('height', 0)}\n"
+                + "v0/variant.m3u8\n",
+                encoding="utf-8",
+            )
         if not hls_service.is_hls_output_complete(temp_dir):
             raise TranscodeError("ffmpeg finished, but the master/variant playlists or segments are incomplete")
         _publish(temp_dir, final_dir)
@@ -232,6 +292,82 @@ def transcode(content_id: int, db_path: str | None = None) -> dict[str, str | No
     if status["status"] != "ready":
         raise TranscodeError("Published HLS output failed its final completeness check")
     return {"status": "ready", "manifest_url": status["manifest_url"]}
+
+
+def _probe_media(ffprobe: str, source: str) -> dict:
+    result = subprocess.run(
+        [ffprobe, "-v", "error", "-show_format", "-show_streams", "-of", "json", source],
+        check=False,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=30,
+    )
+    if result.returncode != 0:
+        raise TranscodeError(f"ffprobe could not read the source: {result.stderr.strip()}")
+    try:
+        payload = json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        raise TranscodeError("ffprobe returned invalid stream metadata") from exc
+    streams = payload.get("streams", [])
+    video = next((stream for stream in streams if stream.get("codec_type") == "video"), None)
+    if not video:
+        raise TranscodeError("The selected source has no video stream")
+    audios = [stream for stream in streams if stream.get("codec_type") == "audio"]
+    return {
+        "format_name": str(payload.get("format", {}).get("format_name") or ""),
+        "video_codec": str(video.get("codec_name") or "").lower(),
+        "height": video.get("height"),
+        "audio_codecs": [str(stream.get("codec_name") or "").lower() for stream in audios],
+        "width": video.get("width"),
+    }
+
+
+def _can_remux(metadata: dict) -> bool:
+    video_codec = metadata["video_codec"]
+    audio_codecs = set(metadata["audio_codecs"])
+    return video_codec in {"h264", "avc"} and (
+        not audio_codecs or audio_codecs.issubset({"aac", "mp3"})
+    )
+
+
+def _remux_command(ffmpeg: str, source: str, output_dir: Path, has_audio: bool) -> list[str]:
+    args = [
+        ffmpeg,
+        "-hide_banner",
+        "-nostdin",
+        "-y",
+        "-i",
+        source,
+        "-map",
+        "0:v:0",
+    ]
+    var_stream_map = "v:0"
+    if has_audio:
+        args.extend(["-map", "0:a:0"])
+        var_stream_map = "v:0,a:0"
+    args.extend([
+        "-c",
+        "copy",
+        "-f",
+        "hls",
+        "-hls_time",
+        "6",
+        "-hls_playlist_type",
+        "vod",
+        "-hls_flags",
+        "independent_segments",
+        "-hls_allow_cache",
+        "1",
+        "-hls_segment_filename",
+        str(output_dir / "v0" / "segment_%05d.ts"),
+        "-var_stream_map",
+        var_stream_map,
+        str(output_dir / "v0" / "variant.m3u8"),
+    ])
+    return args
 
 
 def main() -> int:

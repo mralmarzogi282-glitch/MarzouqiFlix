@@ -12,21 +12,17 @@ import re
 from pathlib import Path
 
 from library_service import get_library_media_path
-from runtime_paths import APP_HOME
+from runtime_paths import APP_HOME, get_database_path, get_hls_root, resolve_app_path
 
 PROJECT_ROOT = APP_HOME
 
 
 def _configured_path(env_name: str, default: str) -> Path:
-    value = os.environ.get(env_name, default)
-    path = Path(value).expanduser()
-    if not path.is_absolute():
-        path = PROJECT_ROOT / path
-    return path.resolve()
+    return resolve_app_path(os.environ.get(env_name, default), default)
 
 
-DB_PATH = str(_configured_path("MARZOUQIFLIX_DB_PATH", "data/library.db"))
-HLS_ROOT = _configured_path("MARZOUQIFLIX_HLS_DIR", "data/hls")
+DB_PATH = str(get_database_path())
+HLS_ROOT = get_hls_root()
 HLS_URL_PREFIX = "/hls"
 _CONTENT_ID_RE = re.compile(r"^[1-9][0-9]*$")
 
@@ -40,7 +36,8 @@ def _validated_content_id(content_id: int | str) -> int:
 def get_source_path(content_id: int | str, db_path: str | os.PathLike[str] | None = None) -> str | None:
     """Resolve a video using the library's enabled-root confinement checks."""
     content_id = _validated_content_id(content_id)
-    resolved = get_library_media_path(str(db_path or DB_PATH), content_id)
+    selected_db = resolve_app_path(db_path, DB_PATH) if db_path is not None else Path(DB_PATH)
+    resolved = get_library_media_path(str(selected_db), content_id)
     if not resolved:
         return None
     source, _mime_type = resolved
@@ -74,7 +71,7 @@ def get_output_dir(
     if source is None:
         return None
     key = source_version_key(source)
-    root = Path(hls_root).expanduser().resolve() if hls_root is not None else HLS_ROOT
+    root = resolve_app_path(hls_root, str(HLS_ROOT)) if hls_root is not None else HLS_ROOT
     return root / str(numeric_id) / key
 
 

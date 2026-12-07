@@ -90,8 +90,6 @@ def init_library_schema(db_path: str) -> None:
         if "source_mtime" not in columns:
             conn.execute("ALTER TABLE content_items ADD COLUMN source_mtime REAL")
         for column, declaration in (
-            ("added_at", "TEXT"),
-            ("uploaded_at", "TEXT"),
             ("tmdb_id", "INTEGER"),
             ("tmdb_media_type", "TEXT"),
             ("tmdb_collection_id", "INTEGER"),
@@ -629,12 +627,6 @@ def scan_library(
     result = {"status": "completed", "phase": "done", "found": found, "processed": found,
               "added": added, "updated": updated, "removed": removed,
               "tmdb_enriched": tmdb_enriched, "tmdb_failures": tmdb_failures, "finished_at": now}
-    try:
-        from media_metadata_service import sync_library_sidecars
-        result["sidecar_sync"] = sync_library_sidecars(db_path, library_id, posters_dir=posters_dir)
-    except Exception as exc:
-        logger.warning("Sidecar metadata sync failed for library %s: %s", library_id, exc, exc_info=True)
-        result["sidecar_sync"] = {"status": "failed", "errors": [str(exc)]}
     progress(result)
     return result
 
