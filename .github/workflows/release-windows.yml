@@ -55,23 +55,25 @@ jobs:
         shell: pwsh
         run: |
           $Version = (Get-Content -Raw .release_version).Trim()
-          $Zip = "dist/MarzouqiFlix_GOLD_v${Version}_Windows_x64.zip"
+          $OutputDir = "dist/v${Version}"
+          $Zip = "$OutputDir/MarzouqiFlix_GOLD_v${Version}.zip"
           $Sha = "$Zip.sha256"
           if (!(Test-Path $Zip)) { throw "Missing release ZIP: $Zip" }
           if (!(Test-Path $Sha)) { throw "Missing SHA-256 sidecar: $Sha" }
           $Actual = (Get-FileHash $Zip -Algorithm SHA256).Hash.ToLowerInvariant()
           $Recorded = (Get-Content $Sha -Raw).Trim().Split(" ")[0].ToLowerInvariant()
           if ($Actual -ne $Recorded) { throw "SHA-256 mismatch" }
-          if ((Get-Content dist/VERSION.txt -Raw).Trim() -ne $Version) { throw "VERSION.txt mismatch" }
+          if ((Get-Content "$OutputDir/VERSION.txt" -Raw).Trim() -ne $Version) { throw "VERSION.txt mismatch" }
           python -m zipfile -l $Zip
+          python -c "import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); bad=[n.lower() for n in z.namelist() if any(x in n.lower() for x in ('.env','library.db','settings.json','admin-initial-credentials.txt'))]; sys.exit('Forbidden package entries: '+','.join(bad) if bad else 0)" $Zip
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
           name: MarzouqiFlix_GOLD_Windows_x64
           path: |
-            dist/MarzouqiFlix_GOLD_v*_Windows_x64.zip
-            dist/MarzouqiFlix_GOLD_v*_Windows_x64.zip.sha256
+            dist/v*/MarzouqiFlix_GOLD_v*.zip
+            dist/v*/MarzouqiFlix_GOLD_v*.zip.sha256
           if-no-files-found: error
 
       - name: Publish GitHub Release
@@ -82,5 +84,5 @@ jobs:
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
-            dist/MarzouqiFlix_GOLD_v*_Windows_x64.zip
-            dist/MarzouqiFlix_GOLD_v*_Windows_x64.zip.sha256
+            dist/v*/MarzouqiFlix_GOLD_v*.zip
+            dist/v*/MarzouqiFlix_GOLD_v*.zip.sha256

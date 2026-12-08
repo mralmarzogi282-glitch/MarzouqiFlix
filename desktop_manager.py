@@ -11,7 +11,6 @@ import time
 import traceback
 import webbrowser
 import socket
-from datetime import datetime
 from pathlib import Path
 
 from PIL import Image
@@ -20,9 +19,7 @@ from pystray import Menu, MenuItem
 from werkzeug.serving import make_server
 
 from runtime_paths import APP_HOME, ensure_user_directories
-
-os.environ.setdefault("MARZOUQIFLIX_TIMEZONE", "Asia/Aden")
-os.environ.setdefault("TZ", "Asia/Aden")
+from local_time import yemen_now
 from instance_lock import SingleInstanceLock
 from windows_updater import (
     UpdateError,
@@ -75,7 +72,7 @@ class TrayManager:
 
     def _history(self, message: str, body: str = "") -> None:
         self.history_path.parent.mkdir(parents=True, exist_ok=True)
-        stamp = datetime.now().astimezone().isoformat(timespec="seconds")
+        stamp = yemen_now().isoformat(timespec="seconds")
         self._add_update_history(message)
         with self.history_path.open("a", encoding="utf-8") as handle:
             handle.write(f"[{stamp}] {message}\n")
@@ -84,7 +81,7 @@ class TrayManager:
             handle.write("\n")
 
     def _update_timestamp(self) -> str:
-        return datetime.now().astimezone().isoformat(timespec="seconds")
+        return yemen_now().isoformat(timespec="seconds")
 
     def _load_persistent_update_state(self) -> None:
         try:
@@ -249,7 +246,7 @@ class TrayManager:
             try:
                 log = APP_HOME / "logs" / "manager.log"
                 with log.open("a", encoding="utf-8") as handle:
-                    handle.write(f"{datetime.now().isoformat(timespec='seconds')} NOTIFICATION {title}: {message}\n")
+                    handle.write(f"{yemen_now().isoformat(timespec='seconds')} NOTIFICATION {title}: {message}\n")
             except OSError:
                 pass
 
@@ -258,7 +255,7 @@ class TrayManager:
             path = APP_HOME / "logs" / "manager.log"
             path.parent.mkdir(parents=True, exist_ok=True)
             with path.open("a", encoding="utf-8") as handle:
-                handle.write(f"[{datetime.now().astimezone().isoformat(timespec='seconds')}] {message}\n")
+                handle.write(f"[{yemen_now().isoformat(timespec='seconds')}] {message}\n")
         except OSError:
             pass
 
@@ -271,7 +268,7 @@ class TrayManager:
         self._flask_module = flask_module
         flask_module.tray_manager = self
         port = int(os.environ.get("PORT", "5000"))
-        host = os.environ.get("MARZOUQIFLIX_HOST", "0.0.0.0").strip() or "0.0.0.0"
+        host = os.environ.get("MARZOUQIFLIX_HOST", "127.0.0.1").strip() or "127.0.0.1"
         http_server = make_server(host, port, flask_module.app, threaded=True)
         servers = [("HTTP", http_server)]
         try:
@@ -416,8 +413,14 @@ class TrayManager:
             return f'حالة الخادم: متوقف — {self._server_error}'
         if self._server_thread and self._server_thread.is_alive():
             computer = f'رابط الكمبيوتر: http://127.0.0.1:{port}/'
-            phones = [f'رابط الهاتف: http://{address}:{port}/live' for address in self._lan_ipv4_addresses()]
-            phone_text = '\\n'.join(phones) if phones else 'رابط الهاتف: لم يُكتشف عنوان IPv4 حاليًا'
+            host = os.environ.get('MARZOUQIFLIX_HOST', '127.0.0.1').strip() or '127.0.0.1'
+            if host in {'0.0.0.0', '::'}:
+                phones = [f'رابط الهاتف: http://{address}:{port}/live' for address in self._lan_ipv4_addresses()]
+                phone_text = '\\n'.join(phones) if phones else 'رابط الهاتف: لم يُكتشف عنوان IPv4 حاليًا'
+            elif host not in {'127.0.0.1', 'localhost'}:
+                phone_text = f'رابط الهاتف: http://{host}:{port}/live'
+            else:
+                phone_text = 'الوصول عبر الهاتف معطّل؛ اضبط MARZOUQIFLIX_HOST على شبكة موثوقة.'
             return f'حالة الخادم: يعمل\\n{computer}\\n{phone_text}'
         return f'حالة الخادم: متوقف\\nرابط الكمبيوتر: http://127.0.0.1:{port}/'
 
@@ -743,7 +746,7 @@ def main() -> int:
         log = APP_HOME / "logs" / "manager.log"
         log.parent.mkdir(parents=True, exist_ok=True)
         with log.open("a", encoding="utf-8") as handle:
-            handle.write(f"[{datetime.now().astimezone().isoformat(timespec='seconds')}] FATAL {exc}\n")
+            handle.write(f"[{yemen_now().isoformat(timespec='seconds')}] FATAL {exc}\n")
             handle.write(traceback.format_exc() + "\n")
         return 1
     finally:

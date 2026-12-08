@@ -2,5 +2,12 @@
 setlocal
 cd /d "%~dp0"
 chcp 65001 >nul
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\build_windows.ps1" -Version 1.0.0.8
-exit /b %ERRORLEVEL%
+set "VERSION=%~1"
+if "%VERSION%"=="" set "VERSION=1.0.0.8"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0build_windows.ps1" -Version "%VERSION%"
+if errorlevel 1 goto failed
+exit /b 0
+:failed
+echo Build failed. Review the error above.
+pause
+exit /b 1

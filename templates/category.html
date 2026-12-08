@@ -484,7 +484,7 @@
           <div class="card-cover">
             <a class="poster-link" href="{% if item.is_folder %}/category/{{ category_id }}?view=folders&amp;library_id={{ item.library_id }}&amp;path={{ (item.collection_path or '')|urlencode }}&amp;open_album=1{% else %}/details/{{ item.id }}{% endif %}" aria-label="{% if item.is_folder %}فتح الألبوم {{ item.title|e }}{% else %}تفاصيل {{ item.title|e }}{% endif %}">
               <img
-                src="{% if item.poster and item.poster.startswith('/posters/') %}{{ item.poster }}{% elif item.poster %}/posters/{{ item.poster }}{% else %}/static/img/logo.png{% endif %}"
+                src="{{ item.poster if item.poster else '/static/img/logo.png' }}"
                 alt="{{ item.title|e }}"
                 class="card-image"
                 loading="lazy"

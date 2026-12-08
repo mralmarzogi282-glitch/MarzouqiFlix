@@ -1,8 +1,8 @@
 (() => {
   'use strict';
 
-  const state = { view: 'overview', contentPage: 1, contentPerPage: 25, contentTotal: 0, searchTimer: null, taskTimer: null, taskLoading: false, libraryLoading: false, tmdbConfigured: false, tmdbSource: null, appTheme: 'midnight', tmdbSyncToken: null, tmdbSyncOffset: 0, contentEditOriginal: null, liveConfig: { channels: [], matches: [] } };
-  const titles = { overview: 'نظرة عامة', libraries: 'المكتبات المحلية', content: 'فهرس الوسائط', tasks: 'حالة الفحص', homepage: 'إعدادات الصفحة الرئيسية', live: 'البث وجدول المباريات', notifications: 'الشعار والإشعارات', settings: 'إعدادات الخادم' };
+  const state = { view: 'overview', contentPage: 1, contentPerPage: 25, contentTotal: 0, searchTimer: null, taskTimer: null, taskLoading: false, libraryLoading: false, tmdbConfigured: false, tmdbSource: null, appTheme: 'midnight', tmdbSyncToken: null, tmdbSyncOffset: 0, contentEditOriginal: null, liveConfig: { channels: [], matches: [] }, updatesTimer: null };
+  const titles = { overview: 'نظرة عامة', libraries: 'المكتبات المحلية', content: 'فهرس الوسائط', tasks: 'حالة الفحص', updates: 'تحديثات التطبيق', homepage: 'إعدادات الصفحة الرئيسية', live: 'البث وجدول المباريات', notifications: 'الشعار والإشعارات', settings: 'إعدادات الخادم' };
   const CATEGORY_ICON_CHOICES = [['fa-folder','مجلد'],['fa-tag','وسم'],['fa-film','فيلم'],['fa-tv','تلفاز'],['fa-clapperboard','سينما'],['fa-star','نجمة'],['fa-globe','عالمي'],['fa-earth-asia','آسيا'],['fa-dragon','أنمي'],['fa-masks-theater','مسرح'],['fa-book','كتب'],['fa-book-open','قرآن وقراءة'],['fa-music','موسيقى'],['fa-gamepad','ألعاب'],['fa-fire','رائج'],['fa-heart','مفضلة'],['fa-child','عائلي']];
   const APP_THEMES = [
     { id:'midnight', name:'الليل الذهبي', bg:'#080808', panel:'#191b1f', accent:'#ff9f1c' },
@@ -71,12 +71,17 @@
     $$('.nav-link[data-view]').forEach(link => link.classList.toggle('active', link.dataset.view === view));
     $('#topTitle').textContent = titles[view];
     if (updateHash && location.hash !== `#${view}`) history.replaceState(null, '', `#${view}`);
+    if (view !== 'updates') {
+      clearInterval(state.updatesTimer);
+      state.updatesTimer = null;
+    }
     $('#sidebar').classList.remove('open');
     $('#navOverlay').classList.remove('show');
     if (view === 'overview') loadOverview();
     if (view === 'libraries') loadLibraries();
     if (view === 'content') loadContent();
     if (view === 'tasks') loadTasks();
+    if (view === 'updates') loadUpdates();
     if (view === 'homepage') loadHomepageSettings();
     if (view === 'live') loadLiveConfig();
     if (view === 'notifications') loadNotificationsView();
@@ -208,6 +213,7 @@
       if (!libraries.length) { list.innerHTML = '<div class="empty"><i class="fa-regular fa-folder-open"></i>لا توجد مكتبات. أضف مساراً من النموذج.</div>'; return; }
       list.innerHTML = libraries.map(lib => libraryCard(lib)).join('');
       $$('.scan-library').forEach(button => button.addEventListener('click', () => startScan(Number(button.dataset.id), button.dataset.refresh === 'true')));
+      $$('.sync-sidecars').forEach(button => button.addEventListener('click', () => syncLibrarySidecars(Number(button.dataset.id), button)));
       $$('.remove-library').forEach(button => button.addEventListener('click', () => removeLibrary(Number(button.dataset.id), button.dataset.name)));
       loadTasks();
     } catch (error) { $('#librarySummary').textContent = 'تعذر تحميل المكتبات'; toast(error.message, true); }
@@ -217,7 +223,18 @@
   function libraryCard(lib) {
     const stateText = lib.available ? '<span class="status-pill online"><i class="fa-solid fa-circle-check"></i> المسار متاح</span>' : '<span class="status-pill offline"><i class="fa-solid fa-triangle-exclamation"></i> المسار غير متاح</span>';
     return `<article class="library-card" id="library-${Number(lib.id)}"><div class="library-card-head"><div><h3>${esc(lib.name)}</h3><div class="library-meta">${esc(lib.media_type)} • ${Number(lib.item_count || 0).toLocaleString('ar')} عنصر مفهرس<br>آخر فحص: ${esc(fmtDate(lib.last_scanned_at))}</div></div>${stateText}</div>
-      <div class="library-root">${esc(lib.root)}</div><div class="library-actions"><button class="btn primary scan-library" data-id="${Number(lib.id)}" ${lib.available ? '' : 'disabled'}><i class="fa-solid fa-rotate"></i> فحص وجلب الناقص</button><button class="btn scan-library" data-refresh="true" data-id="${Number(lib.id)}" ${lib.available && state.tmdbConfigured ? '' : 'disabled'} title="${state.tmdbConfigured ? 'يعيد طلب بيانات TMDb لكل عنصر فيديو' : 'أضف مفتاح TMDb من الإعدادات أولاً'}"><i class="fa-solid fa-arrows-rotate"></i> تحديث TMDb</button><button class="btn danger remove-library" data-id="${Number(lib.id)}" data-name="${esc(lib.name)}"><i class="fa-regular fa-trash-can"></i> إزالة من الفهرس</button></div></article>`;
+      <div class="library-root">${esc(lib.root)}</div><div class="library-actions"><button class="btn primary scan-library" data-id="${Number(lib.id)}" ${lib.available ? '' : 'disabled'}><i class="fa-solid fa-rotate"></i> فحص وجلب الناقص</button><button class="btn scan-library" data-refresh="true" data-id="${Number(lib.id)}" ${lib.available && state.tmdbConfigured ? '' : 'disabled'} title="${state.tmdbConfigured ? 'يعيد طلب بيانات TMDb لكل عنصر فيديو' : 'أضف مفتاح TMDb من الإعدادات أولاً'}"><i class="fa-solid fa-arrows-rotate"></i> تحديث TMDb</button><button class="btn sync-sidecars" data-id="${Number(lib.id)}" ${lib.available ? '' : 'disabled'} title="تحديث ملفات metadata والملصقات الجانبية دون إعادة الفهرسة"><i class="fa-regular fa-file-lines"></i> مزامنة metadata</button><button class="btn danger remove-library" data-id="${Number(lib.id)}" data-name="${esc(lib.name)}"><i class="fa-regular fa-trash-can"></i> إزالة من الفهرس</button></div></article>`;
+  }
+
+  async function syncLibrarySidecars(id, button) {
+    if (!window.confirm('سيتم إنشاء/تحديث JSON والملصقات المحلية الجانبية لهذه المكتبة فقط. لن يعاد فحص الملفات أو نقل/حذف أي فيديو. متابعة؟')) return;
+    if (button) button.disabled = true;
+    try {
+      const result = await api(`/api/libraries/${id}/sync-sidecars`, { method: 'POST', body: JSON.stringify({}) });
+      const stats = result.sidecar_sync || {};
+      toast(`اكتملت مزامنة metadata: ${Number(stats.written || 0)} ملف محدث، ${Number(stats.unchanged || 0)} بلا تغيير، ${Number(stats.posters_copied || 0)} ملصق منسوخ${stats.errors?.length ? `، ${stats.errors.length} أخطاء` : ''}.`);
+    } catch (error) { toast(error.message, true); }
+    finally { if (button) button.disabled = false; }
   }
 
   async function startScan(id, refreshTmdb = false) {
@@ -772,6 +789,7 @@
     if (state.view === 'libraries') return loadLibraries();
     if (state.view === 'content') return loadContent();
     if (state.view === 'tasks') return loadTasks();
+    if (state.view === 'updates') return loadUpdates();
     if (state.view === 'homepage') return loadHomepageSettings();
     if (state.view === 'live') return loadLiveConfig();
     if (state.view === 'notifications') return loadNotificationsView();
@@ -857,6 +875,73 @@
     }
   }
 
+  function formatRemaining(seconds) {
+    if (seconds === null || seconds === undefined) return '—';
+    const n = Math.max(0, Number(seconds));
+    if (!Number.isFinite(n)) return '—';
+    if (n < 60) return `${Math.round(n)} ثانية`;
+    return `${Math.floor(n / 60)} دقيقة ${Math.round(n % 60)} ثانية`;
+  }
+
+  async function loadUpdates() {
+    try {
+      const [status, settings, history] = await Promise.all([
+        api('/api/admin/updates/status'),
+        api('/api/admin/updates/settings'),
+        api('/api/admin/updates/history'),
+      ]);
+      const percent = Number(status.percentage || 0);
+      $('#updatesProgressBar').style.width = `${Math.max(0, Math.min(100, percent))}%`;
+      $('#updatesProgressText').textContent = `${percent.toFixed(percent % 1 ? 1 : 0)}% — ${fmtBytes(status.downloaded_bytes)} / ${fmtBytes(status.total_bytes)}`;
+      $('#updatesSpeed').textContent = `${fmtBytes(status.speed_bytes_per_second)}/s`;
+      $('#updatesRemaining').textContent = formatRemaining(status.remaining_seconds);
+      $('#updatesStatusPill').textContent = status.status || 'idle';
+      $('#updatesStatusPill').className = `status-pill ${status.status === 'error' ? 'failed' : status.status === 'update_available' ? 'running' : status.status === 'up_to_date' ? 'completed' : ''}`;
+      $('#updatesStatusText').textContent = status.status === 'error' ? 'حدث خطأ أثناء التحديث.' : status.status === 'downloading' ? 'جارٍ تنزيل حزمة التحديث.' : status.status === 'installing' ? 'جارٍ تجهيز التثبيت.' : status.status === 'install_started' ? 'بدأ التثبيت؛ يلزم التحقق الخارجي من اكتماله.' : status.status === 'completed' ? 'تم التحقق من اكتمال التثبيت.' : status.status === 'checking' ? 'جارٍ فحص الإصدار الرسمي.' : status.status === 'update_available' ? 'يتوفر إصدار أحدث.' : status.status === 'up_to_date' ? 'أنت تستخدم أحدث إصدار.' : 'لا توجد عملية تحديث نشطة.';
+      $('#updatesCurrentVersion').textContent = status.current_version || 'غير معروف';
+      $('#updatesLatestVersion').textContent = status.latest_version || status.release?.version || 'لا يوجد تحديث';
+      const rollback = $('#updatesRollbackInfo');
+      if (rollback) rollback.textContent = status.rollback_available ? `ملفات الاستعادة الموجودة: ${(status.rollback_files || []).map(item => item.name).join('، ')}` : 'لا توجد ملفات .previous صالحة للاستعادة.';
+      const release = status.release;
+      $('#updatesReleaseName').textContent = release?.name || (release?.version ? `الإصدار ${release.version}` : 'لا يوجد إصدار محدد');
+      $('#updatesReleaseMeta').textContent = release?.version ? `الإصدار ${release.version}${release.published_at ? ` — ${fmtDate(release.published_at)}` : ''}` : 'لم يُحدد إصدار بعد';
+      $('#updatesAutoCheck').checked = settings.auto_check_enabled !== false;
+      $('#updatesInterval').value = Number(settings.check_interval_hours || 12);
+      const start = $('#updatesStart');
+      start.disabled = status.status !== 'update_available';
+      const error = $('#updatesError');
+      if (status.error) { error.style.display = 'block'; error.textContent = status.error; } else { error.style.display = 'none'; error.textContent = ''; }
+      renderUpdateHistory(history.history || status.history || []);
+      clearInterval(state.updatesTimer);
+      state.updatesTimer = null;
+      if (['checking', 'downloading', 'installing'].includes(status.status)) {
+        state.updatesTimer = window.setInterval(() => { if (state.view === 'updates' && document.visibilityState === 'visible') loadUpdates(); }, 2000);
+      }
+    } catch (error) {
+      const box = $('#updatesError');
+      if (box) { box.style.display = 'block'; box.textContent = error.message; }
+    }
+  }
+
+  function renderUpdateHistory(entries) {
+    const list = $('#updatesHistoryList');
+    if (!list) return;
+    if (!entries.length) { list.innerHTML = '<div class="empty">لا توجد أحداث مسجلة.</div>'; return; }
+    list.innerHTML = entries.map(entry => `<article class="task-card"><div class="task-top"><span class="task-name">${esc(entry.message || 'حدث تحديث')}</span><span class="status-pill ${entry.level === 'error' ? 'failed' : 'completed'}">${esc(entry.level || 'info')}</span></div><div class="task-details">${esc(entry.timestamp || '')}</div></article>`).join('');
+  }
+
+  async function loadErrorLog() {
+    const list = $('#errorLogList');
+    if (!list) return;
+    try {
+      const data = await api('/api/admin/errors?limit=50', {method:'GET'});
+      const entries = Array.isArray(data.entries) ? data.entries : [];
+      list.innerHTML = entries.length ? entries.map(entry => `<article class="task-card"><div class="task-top"><span class="task-name">${esc(entry.source || 'تطبيق')}</span><span class="status-pill failed">${esc(entry.level || 'error')}</span></div><div class="task-details">${esc(entry.timestamp || '')}</div><div class="task-details">${esc(entry.message || '')}</div></article>`).join('') : '<div class="empty">لا توجد أخطاء مهمة مسجلة.</div>';
+    } catch (error) {
+      list.innerHTML = `<div class="empty">تعذر تحميل سجل الأخطاء: ${esc(error.message)}</div>`;
+    }
+  }
+
   function bindEvents() {
     $$('.nav-link[data-view]').forEach(button => button.addEventListener('click', () => showView(button.dataset.view)));
     $$('[data-goto]').forEach(button => button.addEventListener('click', () => showView(button.dataset.goto)));
@@ -865,6 +950,30 @@
     $('#pushForm').addEventListener('submit', sendPushNotification);
     $('#reloadLibraries').addEventListener('click', loadLibraries);
     $('#refreshTasks').addEventListener('click', loadTasks);
+    $('#updatesCheck').addEventListener('click', async () => {
+      try { await api('/api/admin/updates/check', {method:'POST', body:'{}'}); toast('بدأ فحص التحديثات.'); await loadUpdates(); }
+      catch (error) { toast(error.message, true); }
+    });
+    $('#updatesStart').addEventListener('click', async () => {
+      const current = $('#updatesCurrentVersion')?.textContent?.trim();
+      const latest = $('#updatesLatestVersion')?.textContent?.trim();
+      if (!window.confirm(`تحديث MarzouqiFlix؟\nالإصدار الحالي: ${current || 'غير معروف'}\nالإصدار الجديد: ${latest || 'غير معروف'}\nسيتم إيقاف الخادم مؤقتاً وتثبيت التحديث تلقائياً.`)) return;
+      try {
+        const confirmation = await api('/api/admin/updates/confirm', {method:'POST', body:'{}'});
+        await api('/api/admin/updates/start', {method:'POST', body: JSON.stringify({confirmed:true, expected_version:confirmation.expected_version, confirmation_token:confirmation.confirmation_token})});
+        toast('بدأ تنزيل التحديث.'); await loadUpdates();
+      }
+      catch (error) { toast(error.message, true); }
+    });
+    $('#updatesHistoryRefresh').addEventListener('click', loadUpdates);
+    $('#errorLogRefresh')?.addEventListener('click', loadErrorLog);
+    $('#updatesSettingsForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      try {
+        await api('/api/admin/updates/settings', {method:'POST', body:JSON.stringify({auto_check_enabled:$('#updatesAutoCheck').checked, check_interval_hours:Number($('#updatesInterval').value)})});
+        toast('تم حفظ إعدادات التحديثات.'); await loadUpdates();
+      } catch (error) { toast(error.message, true); }
+    });
     $('#addLiveChannel').addEventListener('click', () => {
       state.liveConfig.channels.push({ id: Date.now(), title: '', category: 'مباشر', url: '', logo: '' });
       renderLiveChannels();

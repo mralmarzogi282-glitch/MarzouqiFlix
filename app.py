@@ -16,10 +16,9 @@ import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from runtime_paths import (APP_HOME, ensure_user_directories, get_database_path, get_settings_path, get_backup_directory, get_hls_root, resolve_app_path)
+from local_time import to_yemen, yemen_now, yemen_tzinfo
 
 ensure_user_directories()
-os.environ.setdefault("MARZOUQIFLIX_TIMEZONE", "Asia/Aden")
-os.environ.setdefault("TZ", "Asia/Aden")
 
 
 def force_utf8_stdio():
@@ -122,8 +121,8 @@ LOGIN_MAX_FAILURES = 5
 LOGIN_LOCKOUT_SECONDS = 15 * 60
 
 def _client_key():
-    forwarded = request.headers.get('X-Forwarded-For', '')
-    ip = forwarded.split(',', 1)[0].strip() if forwarded else (request.remote_addr or 'unknown')
+    # X-Forwarded-For is client-controlled unless a trusted proxy is configured.
+    ip = request.remote_addr or 'unknown'
     username = str(request.form.get('username') or '').strip().lower()
     return f'{ip}|{username}'
 
@@ -471,6 +470,28 @@ HLS_CONVERT_ROOT.mkdir(parents=True, exist_ok=True)
 _CONVERSION_JOBS: dict[str, dict] = {}
 _CONVERSION_JOBS_LOCK = threading.RLock()
 _CONVERSION_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix='hls-convert')
+_HLS_START_RATE_LOCK = threading.Lock()
+_HLS_START_ATTEMPTS: dict[str, list[float]] = {}
+_HLS_START_RATE_WINDOW = 60.0
+_HLS_START_RATE_LIMIT = 3
+
+
+def _hls_start_retry_after(client_ip: str | None = None) -> int | None:
+    """Limit expensive anonymous playback conversions without requiring admin access."""
+    key = client_ip or 'unknown'
+    now = time.monotonic()
+    with _HLS_START_RATE_LOCK:
+        for existing_key, attempts in list(_HLS_START_ATTEMPTS.items()):
+            kept = [stamp for stamp in attempts if now - stamp < _HLS_START_RATE_WINDOW]
+            if kept:
+                _HLS_START_ATTEMPTS[existing_key] = kept
+            else:
+                _HLS_START_ATTEMPTS.pop(existing_key, None)
+        attempts = _HLS_START_ATTEMPTS.setdefault(key, [])
+        if len(attempts) >= _HLS_START_RATE_LIMIT:
+            return max(1, int(_HLS_START_RATE_WINDOW - (now - attempts[0])))
+        attempts.append(now)
+    return None
 
 
 def _find_ffmpeg() -> str | None:
@@ -695,7 +716,7 @@ LIVE_DEFAULT_CHANNELS = [{
     'logo': '',
     'url': 'https://live.cdnbridge.tv/Almasirah/Almasirah_all/playlist.m3u8',
 }]
-# Uses datetime.now().astimezone(); no fixed timezone or IANA database is required.
+# All Yemen-local calendar and display values use bundled Asia/Aden timezone data.
 FOOTBALL_DATA_URL = os.environ.get('FOOTBALL_DATA_API_URL', 'https://api.football-data.org/v4/matches').strip()
 FOOTBALL_DATA_BASE_URL = re.sub(r'/matches/?$', '', FOOTBALL_DATA_URL).rstrip('/')
 FOOTBALLDATA_IO_BASE_URL = 'https://footballdata.io/api/v1'
@@ -871,7 +892,7 @@ def _rsssf_parse_worldcup_text(text, competition='مباراة', season=''):
     current_round = ''
     records = []
     date_line = re.compile(r'^(\d{2}/\d{2}/\d{4}),\s*(.*)$')
-    team_line = re.compile(r'^\s*([A-Za-zÃ€-Ã¿0-9][A-Za-zÃ€-Ã¿0-9 .&\'()\-]+?)\s+(\d+)(?:\s|$)')
+    team_line = re.compile(r'^\s*([A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9 .&\'()\-]+?)\s+(\d+)(?:\s|$)')
     i = 0
     while i < len(lines):
         line = ' '.join(lines[i].strip().split())
@@ -1071,7 +1092,7 @@ def _rsssf_load_archive_data(force=False):
         elif row.get('type') == 'table' and row.get('team'):
             filtered.append(row)
 
-    payload = {'records': filtered, 'updated_at': datetime.now().astimezone().isoformat(), 'cached_at': time.time()}
+    payload = {'records': filtered, 'updated_at': yemen_now().isoformat(), 'cached_at': time.time()}
     os.makedirs(os.path.dirname(archive_path), exist_ok=True)
     with open(archive_path, 'w', encoding='utf-8') as handle:
         json.dump(payload, handle, ensure_ascii=False, indent=2)
@@ -1517,7 +1538,7 @@ def _footballdata_io_normalize_match(raw, league_fallback=None):
                 match_dt = match_dt.replace(tzinfo=timezone.utc)
         except ValueError:
             return None
-    local_dt = match_dt.astimezone()
+    local_dt = to_yemen(match_dt)
     home_team = raw.get('home_team') if isinstance(raw.get('home_team'), dict) else {}
     away_team = raw.get('away_team') if isinstance(raw.get('away_team'), dict) else {}
     league = raw.get('league') if isinstance(raw.get('league'), dict) else {}
@@ -1553,7 +1574,7 @@ def _footballdata_io_normalize_match(raw, league_fallback=None):
 def _footballdata_io_matches(settings=None, force=False):
     if not footballdata_io_key(settings):
         return None
-    today = datetime.now().astimezone().date()
+    today = yemen_now().date()
     params = {'from': today.isoformat(), 'to': (today + timedelta(days=14)).isoformat(), 'limit': 100}
     payload, status = _footballdata_io_request(
         'fixtures/upcoming', params, settings=settings, force=force, ttl=_FOOTBALLDATA_IO_FIXTURE_TTL
@@ -1573,7 +1594,7 @@ def _footballdata_io_matches(settings=None, force=False):
             matches.sort(key=lambda item: (item.get('day') or '', item.get('utcDate') or ''))
             _FOOTBALLDATA_IO_MATCH_CACHE.update({
                 'at': time.monotonic(), 'matches': matches,
-                'updated_at': datetime.now().astimezone().isoformat(), 'last_error': None,
+                'updated_at': yemen_now().isoformat(), 'last_error': None,
             })
             return list(matches)
         _FOOTBALLDATA_IO_MATCH_CACHE['last_error'] = (payload.get('error') or {}).get('message', 'تعذر جلب بيانات Footballdata.io.')
@@ -1708,7 +1729,7 @@ def _soccer_event_to_live_match(event, league):
             stamp = datetime.fromisoformat(date_text.replace('Z', '+00:00'))
             if stamp.tzinfo is None:
                 stamp = stamp.replace(tzinfo=timezone.utc)
-            stamp = stamp.astimezone()
+            stamp = to_yemen(stamp)
         except (ValueError, TypeError):
             stamp = None
     status_data = competition.get('status') if isinstance(competition.get('status'), dict) else event.get('status', {})
@@ -1768,7 +1789,7 @@ def _soccer_fixtures_payload(slug, params, force=False):
     result = dict(payload)
     result['matches'] = matches
     result['source'] = 'worldcup26'
-    result['fetched_at'] = datetime.now().astimezone().isoformat()
+    result['fetched_at'] = yemen_now().isoformat()
     return result, 200
 
 def _match_quality(match):
@@ -1835,7 +1856,7 @@ def _football_matches(settings):
         cached = _FOOTBALL_CACHE.get('matches') or []
         if cached and now - _FOOTBALL_CACHE.get('at', 0.0) < 30:
             return list(cached)
-        today = datetime.now().astimezone().date()
+        today = yemen_now().date()
         start_date = today - timedelta(days=7)
         end_date = today + timedelta(days=14)
         windows = []
@@ -1913,9 +1934,9 @@ def _football_matches(settings):
                     continue
                 try:
                     utc = datetime.fromisoformat(str(match.get('utcDate') or '').replace('Z', '+00:00'))
-                    local = utc.astimezone()
+                    local = to_yemen(utc)
                 except (TypeError, ValueError):
-                    local = datetime.now().astimezone()
+                    local = yemen_now()
                 score = match.get('score') if isinstance(match.get('score'), dict) else {}
                 goals = score.get('fullTime') if isinstance(score.get('fullTime'), dict) else (score.get('halfTime') if isinstance(score.get('halfTime'), dict) else {})
                 home_score, away_score = goals.get('home'), goals.get('away')
@@ -1955,7 +1976,7 @@ def _football_matches(settings):
             return None
         output = list(seen.values())
         output.sort(key=lambda item: (str(item.get('day') or ''), str(item.get('utcDate') or item.get('kickoff') or ''), str(item.get('league') or '')))
-        refreshed_at = datetime.now().astimezone().isoformat()
+        refreshed_at = yemen_now().isoformat()
         _FOOTBALL_CACHE.update({'at': now, 'matches': output, 'updated_at': refreshed_at, 'last_error': None})
         return list(output)
 
@@ -1972,7 +1993,7 @@ def _openfootball_matches():
         if now - cached['at'] < _OPENFOOTBALL_TTL:
             return list(cached['matches'])
 
-        today = datetime.now().astimezone().date()
+        today = yemen_now().date()
         season = f"{today.year}-{str(today.year + 1)[-2:]}"
         output = []
         seen = set()
@@ -2041,7 +2062,7 @@ def _openfootball_matches():
                 })
 
         output.sort(key=lambda item: (item['day'], item['league'], item['home']))
-        refreshed_at = datetime.now().astimezone().isoformat()
+        refreshed_at = yemen_now().isoformat()
         _OPENFOOTBALL_CACHE.update({'at': now, 'matches': output, 'updated_at': refreshed_at})
         return list(output)
 
@@ -2085,7 +2106,7 @@ def _api_football_league_id(country, season, api_key):
     expected_names = {
         'Egypt': ('egyptian premier league', 'premier league', 'egypt premier league'),
         'Saudi Arabia': ('saudi pro league', 'saudi professional league', 'roshn saudi league'),
-        'Spain': ('la liga', 'primera division', 'primera divisiÃ³n'),
+        'Spain': ('la liga', 'primera division', 'primera división'),
     }
     candidates = expected_names.get(country, ())
     for item in rows:
@@ -2131,7 +2152,7 @@ def _api_football_matches(settings):
     api_key = api_football_key(settings)
     if not api_key:
         return None
-    current_date = datetime.now().astimezone().date()
+    current_date = yemen_now().date()
     season = current_date.year if current_date.month >= 8 else current_date.year - 1
     now = time.monotonic()
     with _API_FOOTBALL_CACHE_LOCK:
@@ -2201,7 +2222,7 @@ def _api_football_matches(settings):
                         continue
                     try:
                         fixture_id = int(fixture.get('id'))
-                        kickoff = datetime.fromisoformat(str(fixture.get('date') or '').replace('Z', '+00:00')).astimezone()
+                        kickoff = to_yemen(datetime.fromisoformat(str(fixture.get('date') or '').replace('Z', '+00:00')))
                     except (TypeError, ValueError):
                         continue
                     home_name = str(home.get('name') or '').strip()
@@ -2235,7 +2256,7 @@ def _api_football_matches(settings):
                     seen[identity] = _merge_match_items(seen.get(identity), item)
             output = list(seen.values())
             output.sort(key=lambda item: (str(item.get('day') or ''), str(item.get('utcDate') or item.get('kickoff') or ''), str(item.get('league') or '')))
-            refreshed_at = datetime.now().astimezone().isoformat()
+            refreshed_at = yemen_now().isoformat()
             _API_FOOTBALL_CACHE.update({
                 'at': time.monotonic(), 'matches': output, 'updated_at': refreshed_at, 'season': season, 'last_error': None,
             })
@@ -2323,7 +2344,7 @@ def _build_live_matches_payload(settings, force=False):
         'local': {'status': 'ok' if manual else 'not-configured', 'updated_at': None, 'error': None, 'match_count': len(manual)},
     }
     timestamps = [value['updated_at'] for value in source_status.values() if value.get('updated_at')]
-    updated_at = max(timestamps) if timestamps else datetime.now().astimezone().isoformat()
+    updated_at = max(timestamps) if timestamps else yemen_now().isoformat()
 
     return {
         'matches': combined,
@@ -2421,7 +2442,7 @@ def get_football_table(kind, competition_code, settings):
         result = {
             'kind': kind, 'competition': FOOTBALL_COMPETITIONS[competition_code],
             'competition_code': competition_code, 'season': season_label,
-            'rows': rows, 'updated_at': datetime.now().astimezone().isoformat(),
+            'rows': rows, 'updated_at': yemen_now().isoformat(),
         }
         _FOOTBALL_TABLE_CACHE[cache_key] = {'at': now, 'data': result}
         return result
@@ -3009,7 +3030,7 @@ def _perform_managed_database_backup(reason):
         DB_BACKUP_STATUS.update({
             'status': 'success', 'last_path': os.path.basename(path),
             'last_error': None, 'last_reason': reason,
-            'last_at': datetime.now().astimezone().isoformat(timespec='seconds'),
+            'last_at': yemen_now().isoformat(timespec='seconds'),
         })
     return path
 
@@ -5033,6 +5054,9 @@ def content_hls_start_api(content_id):
         existing = next((jid for jid, job in _CONVERSION_JOBS.items() if job['content_id'] == content_id and job['status'] in {'queued', 'running', 'canceling'}), None)
         if existing:
             return jsonify(_conversion_job_payload(existing))
+        retry_after = _hls_start_retry_after(request.remote_addr)
+        if retry_after is not None:
+            return jsonify({'status': 'rate_limited', 'error': 'تم تجاوز عدد طلبات التحويل؛ أعد المحاولة بعد قليل.', 'retry_after': retry_after}), 429
         active_count = sum(job['status'] in {'queued', 'running', 'canceling'} for job in _CONVERSION_JOBS.values())
         if active_count >= 4:
             return jsonify({'status': 'busy', 'error': 'قائمة تحويلات HLS ممتلئة حاليًا؛ أعد المحاولة بعد اكتمال إحدى المهام.'}), 429
@@ -5200,6 +5224,9 @@ def login():
                 remaining = int(record['locked_until'] - now)
                 logger.warning('Temporarily blocked login attempt for key %s', key)
                 return render_template('login.html', error=f'Too many attempts; try again after {max(1, remaining // 60)} minutes.'), 429
+            if record and (record.get('locked_until', 0) or now - record.get('window_started', now) >= LOGIN_LOCKOUT_SECONDS):
+                LOGIN_ATTEMPTS.pop(key, None)
+                record = None
             s = load_settings()
             valid = username == s.get('admin_username') and check_password_hash(s.get('admin_password_hash', ''), password)
             if valid:
@@ -5211,7 +5238,7 @@ def login():
                 session['_csrf_token'] = secrets.token_urlsafe(32)
                 logger.info(f"User logged in: {username}")
                 return redirect('/admin')
-            record = record or {'failures': 0, 'locked_until': 0}
+            record = record or {'failures': 0, 'locked_until': 0, 'window_started': now}
             record['failures'] = record.get('failures', 0) + 1
             if record['failures'] >= LOGIN_MAX_FAILURES:
                 record['locked_until'] = now + LOGIN_LOCKOUT_SECONDS
@@ -5636,7 +5663,7 @@ def soccer_api_leagues():
     if io_status == 200: active_sources.append('footballdata.io')
     if sport_status == 200 and sport_meta.get('configured'): active_sources.append('sportapi.ai')
     source = '+'.join(active_sources) or 'football-data'
-    return _soccer_json_response({'meta': meta, 'count': len(leagues), 'leagues': leagues, 'source': source, 'fetched_at': datetime.now().astimezone().isoformat()})
+    return _soccer_json_response({'meta': meta, 'count': len(leagues), 'leagues': leagues, 'source': source, 'fetched_at': yemen_now().isoformat()})
 
 
 def _football_fixture_rows(payload):
@@ -5677,8 +5704,8 @@ def _fixture_match_identity(item):
     try:
         moment = datetime.fromisoformat(str(raw_time).replace('Z', '+00:00'))
         if moment.tzinfo is None:
-            moment = moment.replace(tzinfo=datetime.now().astimezone().tzinfo)
-        day = moment.astimezone().date().isoformat()
+            moment = moment.replace(tzinfo=yemen_tzinfo())
+        day = to_yemen(moment).date().isoformat()
     except (TypeError, ValueError):
         day = str(item.get('localDate') or item.get('day') or raw_time)[:10]
     return day, home, away
@@ -5718,7 +5745,7 @@ def _merge_sportapi_fixtures(slug, payload, status, params=None, force=False):
     params = params or {}
     from_raw = params.get('from') or params.get('dates')
     to_raw = params.get('to') or from_raw
-    from_date = _soccer_fixture_date(from_raw) if from_raw else datetime.now().astimezone().strftime('%Y%m%d')
+    from_date = _soccer_fixture_date(from_raw) if from_raw else yemen_now().strftime('%Y%m%d')
     to_date = _soccer_fixture_date(to_raw) if to_raw else from_date
     if not from_date or not to_date:
         return payload, status
@@ -5761,7 +5788,7 @@ def _merge_sportapi_fixtures(slug, payload, status, params=None, force=False):
         providers.add('sportapi.ai')
     result['source'] = '+'.join(sorted(providers)) or (result.get('source') or 'sportapi.ai')
     result['sportapi_ai'] = {key: sport_meta.get(key) for key in ('cached', 'stale', 'remaining', 'month_remaining', 'error_code') if sport_meta.get(key) is not None}
-    result['fetched_at'] = datetime.now().astimezone().isoformat()
+    result['fetched_at'] = yemen_now().isoformat()
     if status != 200 and sport_rows:
         status = 200
     return result, status
@@ -5780,7 +5807,7 @@ def soccer_api_all_fixtures_date(match_date):
     sport_rows, sport_status, sport_meta = sportapi_service.get_fixtures(parsed_date.isoformat(), force=force)
     legacy_rows = []
     legacy_sources = []
-    if parsed_date == datetime.now().astimezone().date():
+    if parsed_date == yemen_now().date():
         try:
             legacy_payload = _build_live_matches_payload(load_settings(), force=force)
             legacy_rows = [item for item in legacy_payload.get('matches', []) if str(item.get('day') or item.get('localDate') or '')[:10] == parsed_date.isoformat()]
@@ -5798,7 +5825,7 @@ def soccer_api_all_fixtures_date(match_date):
         'source': '+'.join(sorted(set(legacy_sources + (['sportapi.ai'] if sport_status == 200 and sportapi_service.configured() else [])))) or 'football-data',
         'sources': legacy_sources + (['sportapi.ai'] if sport_status == 200 and sportapi_service.configured() else []),
         'sportapi_ai': {key: sport_meta.get(key) for key in ('configured', 'cached', 'stale', 'remaining', 'month_remaining', 'error_code') if sport_meta.get(key) is not None},
-        'fetched_at': datetime.now().astimezone().isoformat(),
+        'fetched_at': yemen_now().isoformat(),
     }
     return _soccer_json_response(response)
 
@@ -5808,7 +5835,7 @@ def soccer_api_today():
     slug = str(request.args.get('league') or '').strip()
     if not _SOCCER_SLUG_RE.fullmatch(slug):
         return _soccer_json_response({'error': 'حدد slug صحيحًا للدوري في league.'}, 400)
-    today = datetime.now().astimezone().date()
+    today = yemen_now().date()
     day = today.strftime('%Y%m%d')
     params = {'from': day, 'to': day, 'status': 'all', 'page': '1', 'limit': '200'}
     if _footballdata_io_slug_id(slug) is not None:
@@ -5855,7 +5882,7 @@ def soccer_api_fixtures(slug):
 def soccer_api_scoreboard(slug):
     if not _SOCCER_SLUG_RE.fullmatch(slug):
         return _soccer_json_response({'error': 'رمز البطولة غير صالح.'}, 400)
-    date = _soccer_fixture_date(request.args.get('dates') or datetime.now().astimezone().strftime('%Y%m%d'))
+    date = _soccer_fixture_date(request.args.get('dates') or yemen_now().strftime('%Y%m%d'))
     if not date:
         return _soccer_json_response({'error': 'dates يجب أن يكون YYYYMMDD أو YYYY-MM-DD.'}, 400)
     if _footballdata_io_slug_id(slug) is not None:
@@ -6062,7 +6089,7 @@ def rsssf_archive_api():
         'competitions': competitions,
         'years': years,
         'teams': teams,
-        'updated_at': datetime.now().astimezone().isoformat(),
+        'updated_at': yemen_now().isoformat(),
         'source': 'RSSSF',
         'source_url': 'https://github.com/rsssf',
     })
@@ -6071,7 +6098,7 @@ def rsssf_archive_api():
 @app.route('/api/rsssf/archive/refresh')
 def rsssf_archive_refresh_api():
     records = _rsssf_load_archive_data(force=True)
-    return jsonify({'ok': True, 'count': len(records), 'updated_at': datetime.now().astimezone().isoformat()})
+    return jsonify({'ok': True, 'count': len(records), 'updated_at': yemen_now().isoformat()})
 
 
 @app.route('/api/live/tables')
@@ -6097,7 +6124,7 @@ def public_football_tables():
             rows = sportapi_service.normalize_topscorers(payload)
             title = payload.get('league_name') or raw_competition
             season = payload.get('season_from')
-        response = jsonify({'rows': rows, 'competition': sportapi_service.arabic_competition(title), 'season': season, 'updated_at': datetime.now().astimezone().isoformat(), 'source': 'sportapi.ai', 'stale': bool(meta.get('stale')), 'cached': bool(meta.get('cached'))})
+        response = jsonify({'rows': rows, 'competition': sportapi_service.arabic_competition(title), 'season': season, 'updated_at': yemen_now().isoformat(), 'source': 'sportapi.ai', 'stale': bool(meta.get('stale')), 'cached': bool(meta.get('cached'))})
         response.headers['Cache-Control'] = 'no-store'
         return response
     competition = raw_competition.upper()
@@ -7460,7 +7487,7 @@ def admin_database_backups_api():
         rows.append({
             'filename': name,
             'size_bytes': stat.st_size,
-            'created_at': datetime.fromtimestamp(stat.st_mtime).astimezone().isoformat(timespec='minutes'),
+            'created_at': datetime.fromtimestamp(stat.st_mtime, yemen_tzinfo()).isoformat(timespec='minutes'),
             'kind': ('نسخة قبل إضافة محتوى' if name.startswith('library-auto-new-content-') else
                      'نسخة مجدولة' if name.startswith('library-auto-scheduled-') or name.startswith('library-auto-') else
                      'نسخة يدوية' if name.startswith('library-manual-') else
@@ -7589,7 +7616,7 @@ def admin_database_restore_api():
         DB_RESTORE_AUTO_SYNC_ENABLED = load_settings().get('auto_sync_enabled', True) is True
         DB_RESTORE_CONFIRMATIONS.pop(token, None)
         DB_RESTORE_STATUS = {'status': 'waiting', 'filename': filename,
-                             'started_at': datetime.now().astimezone().isoformat(timespec='seconds')}
+                             'started_at': yemen_now().isoformat(timespec='seconds')}
 
     stopped = stop_auto_sync_scheduler(timeout=45.0)
     if not stopped:
@@ -7630,7 +7657,7 @@ def admin_database_restore_api():
         DB_RESTORE_STATUS = {'status': 'success', 'filename': filename,
                              'integrity': 'ok',
                              'preservation_folder': os.path.basename(preservation_dir),
-                             'finished_at': datetime.now().astimezone().isoformat(timespec='seconds')}
+                             'finished_at': yemen_now().isoformat(timespec='seconds')}
         with DB_BACKUP_STATUS_LOCK:
             DB_BACKUP_STATUS.update({'status': 'idle', 'last_error': None,
                                      'last_path': None, 'last_reason': None})
@@ -8002,7 +8029,8 @@ if __name__ == '__main__':
 
         atexit.register(remove_instance_pid)
     # Serve both schemes from the same Flask app/process and shared on-disk data.
-    # HTTP is intended for a trusted LAN; browser Push/PWA APIs require HTTPS.
+    # HTTP defaults to loopback; explicitly bind a trusted LAN only when requested.
+    # Browser Push/PWA APIs require HTTPS.
     cert_dir = os.path.join(str(APP_HOME), 'certs')
     cert_file = os.environ.get('TLS_CERT_FILE') or os.path.join(cert_dir, 'lounge.crt')
     key_file = os.environ.get('TLS_KEY_FILE') or os.path.join(cert_dir, 'lounge.key')
@@ -8010,18 +8038,23 @@ if __name__ == '__main__':
                    and os.path.isfile(cert_file) and os.path.isfile(key_file))
     http_port = int(os.environ.get('PORT', '5000'))
     https_port = int(os.environ.get('HTTPS_PORT', '5443'))
-    listen_host = os.environ.get('MARZOUQIFLIX_HOST', '0.0.0.0').strip() or '0.0.0.0'
+    listen_host = os.environ.get('MARZOUQIFLIX_HOST', '127.0.0.1').strip() or '127.0.0.1'
     if tls_enabled and https_port == http_port:
         raise ValueError('HTTPS_PORT يجب أن يختلف عن PORT لتشغيل HTTP وHTTPS معًا.')
     print('MarzouqiFlix — مكتبات محلية بدون رفع ملفات')
     print(f'على هذا الكمبيوتر (HTTP): http://127.0.0.1:{http_port}')
     lan_addresses = _lan_ipv4_addresses()
-    if lan_addresses:
-        print('للهاتف على شبكة Wi-Fi نفسها:')
-        for address in lan_addresses:
-            print(f'  http://{address}:{http_port}/live')
+    if listen_host in {'0.0.0.0', '::'}:
+        if lan_addresses:
+            print('للهاتف على شبكة Wi-Fi نفسها:')
+            for address in lan_addresses:
+                print(f'  http://{address}:{http_port}/live')
+        else:
+            print('تم تفعيل الربط الشبكي، لكن لم يتم اكتشاف عنوان IPv4؛ تحقق من إعدادات الشبكة.')
+    elif listen_host not in {'127.0.0.1', 'localhost'}:
+        print(f'للوصول عبر الشبكة المحلية: http://{listen_host}:{http_port}/live')
     else:
-        print('لم يتم اكتشاف عنوان الشبكة تلقائيًا؛ استخدم IPv4 الظاهر في ipconfig على الهاتف.')
+        print('الوصول عبر الشبكة المحلية معطّل افتراضيًا؛ اضبط MARZOUQIFLIX_HOST=0.0.0.0 لشبكة موثوقة فقط.')
     if tls_enabled:
         try:
             https_server = make_server(listen_host, https_port, app, threaded=True,

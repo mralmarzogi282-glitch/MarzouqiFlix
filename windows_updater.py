@@ -13,12 +13,12 @@ import sys
 import tempfile
 import time
 import zipfile
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 import requests
 
+from local_time import yemen_now
 from runtime_paths import APP_HOME, ensure_user_directories
 
 REPOSITORY = "mralmarzogi282-glitch/MarzouqiFlix"
@@ -328,7 +328,7 @@ def _log_update(root: Path, message: str) -> None:
     try:
         path = root / "logs" / "updater.log"
         path.parent.mkdir(parents=True, exist_ok=True)
-        stamp = datetime.now().astimezone().isoformat(timespec="seconds")
+        stamp = yemen_now().isoformat(timespec="seconds")
         with path.open("a", encoding="utf-8") as handle:
             handle.write(f"{stamp} {message}\n")
     except OSError:
@@ -461,7 +461,7 @@ def _write_completion_marker(install_dir: Path, version: str) -> None:
     _write_json_atomic(marker, {
         "status": "success",
         "version": version.removeprefix("v"),
-        "completed_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "completed_at": yemen_now().isoformat(timespec="seconds"),
     })
 
 

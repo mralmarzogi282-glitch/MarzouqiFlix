@@ -7,7 +7,7 @@
   <title>البث المباشر وجدول المباريات — MarzouqiFlix</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/fonts.css') }}">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.0/dist/hls.min.js"></script>
+  <script src="{{ url_for('static', filename='vendor/hls-1.7.4.min.js') }}"></script>
   <style>
     :root{color-scheme:dark;--bg:#0b1118;--panel:#131d27;--panel2:#182531;--line:#293b49;--text:#f0f5f8;--muted:#91a2af;--cyan:#2bc2e8;--green:#5de0a6;--red:#ff7c84;--gold:#ffd700;--shadow:0 16px 42px #0007}
     *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0,#3a2d08 0,transparent 34%),var(--bg);color:var(--text);font-family:'Tajawal',Tahoma,sans-serif;min-height:100vh}button,a{font:inherit}a{color:inherit;text-decoration:none}.shell{max-width:1260px;margin:auto;padding:24px 22px 50px}.topbar{display:flex;align-items:center;gap:15px;padding:8px 0 20px;border-bottom:1px solid var(--line)}.brand-mark{width:48px;height:48px;border-radius:15px;background:linear-gradient(145deg,#ffe36b,#a87808);display:grid;place-items:center;color:#211800;box-shadow:0 0 25px #ffd70033;font-size:20px;animation:glow 2.8s ease-in-out infinite alternate}@keyframes glow{to{box-shadow:0 0 30px #29bde988;transform:translateY(-2px)}}.brand-title{font-size:20px;font-weight:900}.brand-sub{color:var(--muted);font-size:12px;margin-top:3px}.top-actions{margin-right:auto;display:flex;gap:8px}.top-link,.action-btn{border:1px solid var(--line);background:#15212b;color:#dbe8ef;border-radius:10px;padding:9px 13px;display:inline-flex;align-items:center;gap:8px;cursor:pointer}.top-link:hover,.action-btn:hover{border-color:#ffd700;color:white}.grid{display:grid;grid-template-columns:minmax(0,1fr) 315px;gap:16px;margin-top:18px}.panel{background:linear-gradient(145deg,#15202a,#101821);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}.player-panel{padding:14px}.video-wrap{position:relative;aspect-ratio:16/9;background:#030608;border-radius:12px;overflow:hidden}.video-wrap video{width:100%;height:100%;display:block;background:#030608;object-fit:contain}.video-placeholder{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--muted);gap:11px;pointer-events:none}.video-placeholder i{font-size:38px;color:#3e7188}.video-placeholder[hidden]{display:none}.player-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 2px 0}.channel-title{font-size:16px;font-weight:800}.status{color:var(--muted);font-size:12px;margin-top:4px}.status .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-left:5px}.player-actions{display:flex;gap:7px;flex-wrap:wrap}.player-actions button{border:1px solid var(--line);background:#17232d;color:#dce9ef;border-radius:9px;padding:8px 10px;cursor:pointer}.side-panel{padding:15px;min-width:0}.section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.section-head h2{font-size:16px;margin:0}.section-head small{display:block;color:var(--muted);font-size:11px;margin-top:4px}.count{color:#8ee4f5;font-size:11px;background:#15303c;padding:5px 8px;border-radius:99px}.channel-list{display:grid;gap:7px;max-height:510px;overflow:auto}.channel-item{display:flex;align-items:center;gap:10px;width:100%;text-align:right;color:var(--text);border:1px solid transparent;background:#ffffff07;border-radius:11px;padding:9px;cursor:pointer;transition:.16s}.channel-item:hover,.channel-item.active{background:#153342;border-color:#2bc2e877;transform:translateX(-2px)}.channel-logo,.channel-fallback{width:40px;height:40px;flex:none;object-fit:contain;border-radius:9px;background:#071018}.channel-fallback{display:grid;place-items:center;color:#68d4ee}.channel-name{font-size:13px;font-weight:800}.channel-category{font-size:11px;color:var(--muted);margin-top:3px}.empty{padding:23px 12px;text-align:center;color:var(--muted);font-size:13px;line-height:1.8}.empty i{display:block;font-size:22px;color:#446176;margin-bottom:8px}.matches-panel{margin-top:16px;padding:17px}.matches-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.matches-title{display:flex;align-items:center;gap:10px}.matches-title h2{font-size:19px;margin:0}.matches-title p{color:var(--muted);font-size:12px;margin:4px 0 0}.live-badge{display:flex;align-items:center;gap:7px;color:#ff9da2;font-size:11px;font-weight:800}.live-badge i{width:7px;height:7px;background:#ff626c;border-radius:50%;box-shadow:0 0 12px #ff626c;animation:blink 1s infinite alternate}@keyframes blink{to{opacity:.35}}    .match-tabs{display:flex;gap:8px;margin:16px 0 12px}.match-tab{flex:1;border:1px solid var(--line);background:#111a22;color:#c5d3dc;border-radius:10px;padding:9px 8px;cursor:pointer}.match-tab.active{background:#103444;border-color:#2bc2e8;color:#a6ecfb}.match-tab small{display:block;color:#8095a3;font-size:10px;margin-top:3px}.matches-list{display:grid;gap:8px}.match-day-group{background:#0f171d;border:1px solid #283a46;border-radius:12px;padding:12px}.match-day-header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;padding:0 4px}.match-day-header h3{margin:0;font-size:14px;color:#f2d87a}.match-day-meta{font-size:11px;color:#8ea3b1}.match-day-count{display:inline-flex;align-items:center;justify-content:center;padding:5px 8px;border-radius:100px;background:#1d2e1b;color:#aee6ad;font-size:11px;border:1px solid #365b38}.match-day-group.current{border-color:#7d6220;background:linear-gradient(180deg,#211d08,#121a22)}.match-day-group.current .match-day-header h3{color:#f9d970}.match-row{display:grid;grid-template-columns:minmax(110px,.7fr) minmax(160px,1.8fr) minmax(115px,.8fr);align-items:center;gap:12px;border:1px solid #253541;border-radius:11px;background:#101820;padding:12px}.match-league{color:#8ea3b1;font-size:11px}.match-teams{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;font-weight:800;font-size:14px}.match-teams span:last-child{text-align:left}.match-score{font-size:16px;color:#e9f2f7;direction:ltr;white-space:nowrap}.match-time{color:var(--gold);font-size:12px;white-space:nowrap}.match-state{text-align:left;color:var(--muted);font-size:11px}.match-state.live{color:#ff9097;font-weight:800}.updated{display:flex;justify-content:space-between;gap:10px;color:#7f929f;font-size:10px;margin-top:12px}.source-note{color:#8ba0ae}.toast{position:fixed;bottom:18px;left:18px;padding:11px 14px;border:1px solid #485966;background:#15212b;border-radius:10px;color:#f4f8fa;display:none;z-index:4;max-width:min(400px,calc(100vw - 36px));font-size:12px}.toast.error{color:#ffc2c6;border-color:#8a4249}.matches-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0 12px}.week-controls{display:flex;gap:8px;flex-wrap:wrap}.week-btn{border:1px solid var(--line);background:#111b23;color:#d7e5ee;border-radius:10px;padding:9px 12px;cursor:pointer;font-weight:700}.week-btn.active{background:#362d0b;border-color:#f0c64d;color:#ffd76a}.league-selector{display:flex;align-items:center;gap:8px;color:#dfeaf2;font-size:12px;background:#111b23;border:1px solid var(--line);border-radius:10px;padding:6px 10px}.league-selector select,.compact-select,.search-field input,.reset-btn{background:#101922;border:1px solid #364c5c;color:#edf7fd;border-radius:10px;padding:8px 10px;font:inherit}.search-field{display:flex;align-items:center;gap:8px;background:#101922;border:1px solid #364c5c;border-radius:10px;padding:0 10px;flex:1 1 220px;min-width:0}.search-field i{color:#93a6b4}.search-field input{border:none;outline:none;background:transparent;flex:1;padding:10px 0;min-width:0}.filter-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}.compact-select{min-width:160px}.reset-btn{cursor:pointer;background:#2b2209;border-color:#d7aa2e;color:#f5d57d}.week-summary{padding:8px 12px;background:#1a1c12;border:1px solid #4c3d1d;border-radius:10px;color:#efd37b;font-size:12px;margin:0 0 12px}.empty{padding:23px 12px;text-align:center;color:var(--muted);font-size:13px;line-height:1.8}.empty i{display:block;font-size:22px;color:#446176;margin-bottom:8px}.league-multi-select{position:relative}.league-dropdown{position:absolute;top:calc(100% + 8px);left:0;right:0;max-height:260px;overflow:auto;z-index:15;background:#111c23;border:1px solid #31495b;border-radius:12px;box-shadow:0 15px 30px #0007;display:none}.league-dropdown.open{display:block}.league-option{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-bottom:1px solid rgba(117,147,168,.18);cursor:pointer}.league-option:hover{background:#173446}.league-option .meta{display:flex;align-items:center;gap:8px}.league-option .badge{padding:4px 8px;border-radius:999px;background:#382d09;color:#f4d17a;font-size:10px}.league-option:last-child{border-bottom:none}.league-option.selected{background:#1b2e3c}.league-option img{width:21px;height:21px;border-radius:50%;object-fit:cover;display:block;background:#0d161d}.league-option .label{font-size:12px}.matches-toolbar .league-selector{position:relative}
@@ -420,6 +420,9 @@
       const matchesList = document.getElementById('matchesList');
       const placeholder = document.getElementById('videoPlaceholder');
       let hls = null;
+      let activeChannel = null;
+      let reconnectTimer = null;
+      let reconnectAttempts = 0;
       let nativeQualityLevels = [];
       let nativeQualityToken = 0;
       const qualityControl = document.getElementById('qualityControl');
@@ -694,11 +697,33 @@
           if (token === nativeQualityToken) resetQualityControl();
         }
       }
-      function attachChannel(channel) {
+      function scheduleReconnect(channel) {
+        if (!channel || reconnectTimer) return;
+        if (reconnectAttempts >= 3) {
+          setStatus('انقطع البث وتعذرت إعادة الاتصال تلقائيًا؛ اختر القناة مجددًا أو تحقق من الرابط.', true);
+          showToast('فشل الاتصال بعد ثلاث محاولات. قد يكون المصدر متوقفًا أو يمنع CORS التشغيل.', true);
+          return;
+        }
+        reconnectAttempts += 1;
+        const delay = Math.min(1000 * (2 ** (reconnectAttempts - 1)), 6000);
+        setStatus(`انقطع البث؛ إعادة الاتصال خلال ${Math.ceil(delay / 1000)} ثانية (محاولة ${reconnectAttempts}/3)…`, true);
+        reconnectTimer = setTimeout(() => {
+          reconnectTimer = null;
+          if (activeChannel && String(activeChannel.id) === String(channel.id)) attachChannel(activeChannel, true);
+        }, delay);
+      }
+
+      function attachChannel(channel, isRetry = false) {
+        if (!channel || typeof channel !== 'object') { showToast('بيانات القناة غير صالحة.', true); return; }
         let streamUrl;
         try { streamUrl = new URL(String(channel.url || '')); }
         catch { showToast('رابط البث غير صالح.', true); return; }
         if (!['http:', 'https:'].includes(streamUrl.protocol)) { showToast('يجب أن يكون رابط القناة من نوع HTTP أو HTTPS.', true); return; }
+        if (!isRetry) {
+          reconnectAttempts = 0;
+          activeChannel = channel;
+          if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+        }
         if (hls) { hls.destroy(); hls = null; }
         nativeQualityToken += 1;
         nativeQualityLevels = [];
@@ -714,22 +739,47 @@
           video.src = streamUrl.href;
           video.play().then(() => setStatus('يعمل البث')).catch(() => setStatus('اضغط تشغيل لبدء البث', true));
         } else if (window.Hls && Hls.isSupported()) {
-          hls = new Hls({ enableLowLatencyMode: true, capLevelToPlayerSize: true });
+          const instance = new Hls({ enableLowLatencyMode: true, capLevelToPlayerSize: true, maxBufferLength: 30 });
+          hls = instance;
+          let networkRetried = false;
+          let mediaRecovered = false;
           hls.on(Hls.Events.MANIFEST_PARSED, () => {
-            populateQualityControl(hls);
+            if (hls !== instance) return;
+            populateQualityControl(instance);
             video.play().then(() => setStatus('يعمل البث')).catch(() => setStatus('اضغط تشغيل لبدء البث'));
           });
           hls.on(Hls.Events.LEVEL_SWITCHED, (_event, data) => {
-            const level = hls?.levels?.[data.level];
+            const level = hls === instance ? instance.levels?.[data.level] : null;
             if (level) updateCurrentQuality(formatQuality(level));
           });
           hls.on(Hls.Events.ERROR, (_event, data) => {
-            if (data.fatal) { resetQualityControl(); setStatus('تعذر تشغيل القناة؛ تحقق من الرابط أو دعم المصدر', true); showToast('قد يمنع مصدر البث التشغيل بسبب التوفر أو إعدادات CORS.', true); }
+            if (hls !== instance || !data.fatal) return;
+            if (data.type === Hls.ErrorTypes.NETWORK_ERROR && !networkRetried) {
+              networkRetried = true;
+              setStatus('انقطع الاتصال بالمصدر؛ جارٍ إعادة المحاولة…', true);
+              setTimeout(() => { if (hls === instance) instance.startLoad(); }, 1200);
+              return;
+            }
+            if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !mediaRecovered) {
+              mediaRecovered = true;
+              instance.recoverMediaError();
+              return;
+            }
+            resetQualityControl();
+            setStatus('تعذر تحميل البث؛ تحقق من صلاحية الرابط ودعم HLS وإعدادات CORS.', true);
+            scheduleReconnect(channel);
           });
           hls.attachMedia(video);
           hls.loadSource(streamUrl.href);
-        } else setStatus('المتصفح لا يدعم تشغيل هذا النوع من البث', true);
+        } else {
+          setStatus('هذا المتصفح لا يدعم HLS مباشرةً ولا تتوفر مكتبة hls.js محليًا.', true);
+          showToast('تحقق من رابط M3U8 ومن إمكانية الوصول إلى ملفات المصدر وإعدادات CORS.', true);
+        }
       }
+
+      video.addEventListener('playing', () => { if (activeChannel) { reconnectAttempts = 0; setStatus('يعمل البث'); } });
+      video.addEventListener('waiting', () => { if (activeChannel && !video.paused) setStatus('جارٍ انتظار بيانات البث…'); });
+      video.addEventListener('error', () => { if (activeChannel && !hls && video.error) scheduleReconnect(activeChannel); });
 
       const playbackRate = document.getElementById('playbackRate');
       playbackRate.addEventListener('change', () => {
@@ -754,7 +804,7 @@
       });
 
       function renderChannels() {
-        const validChannels = channels.filter(channel => { try { const u = new URL(String(channel.url || '')); return ['http:', 'https:'].includes(u.protocol); } catch { return false; } });
+        const validChannels = channels.filter(channel => { if (!channel || typeof channel !== 'object') return false; try { const u = new URL(String(channel.url || '')); return ['http:', 'https:'].includes(u.protocol); } catch { return false; } });
         const filteredChannels = validChannels.filter(channel => (!showFavoriteChannelsOnly || favoriteChannelIds.has(String(channel.id))) && (!channelSearchTerm || `${channel.title || ''} ${channel.category || ''}`.toLocaleLowerCase().includes(channelSearchTerm)));
         document.getElementById('channelCount').textContent = `${filteredChannels.length.toLocaleString('ar')} / ${validChannels.length.toLocaleString('ar')} قناة`;
         channelList.replaceChildren();
@@ -1117,7 +1167,7 @@
         renderChannels();
       });
       function changeChannel(direction) {
-        const valid = channels.filter(channel => { try { return ['http:', 'https:'].includes(new URL(String(channel.url || '')).protocol); } catch { return false; } });
+        const valid = channels.filter(channel => { if (!channel || typeof channel !== 'object') return false; try { return ['http:', 'https:'].includes(new URL(String(channel.url || '')).protocol); } catch { return false; } });
         if (!valid.length) return showToast('لا توجد قنوات متاحة.', true);
         const current = valid.findIndex(channel => String(channel.id) === String(activeChannelId));
         const next = valid[(current + direction + valid.length) % valid.length]; attachChannel(next);
@@ -1156,7 +1206,7 @@
           const response = await fetch('/api/live/config?channels_only=1', {cache:'no-store', headers:{Accept:'application/json'}});
           if (!response.ok) throw new Error('تعذر تحميل القنوات.');
           const data = await response.json();
-          const latestChannels = Array.isArray(data.channels) ? data.channels : [];
+          const latestChannels = Array.isArray(data.channels) ? data.channels.filter(channel => channel && typeof channel === 'object' && !Array.isArray(channel)) : [];
           if (JSON.stringify(latestChannels) !== JSON.stringify(channels)) { channels = latestChannels; renderChannels(); }
         } catch (_) {
           if (!channels.length) { channelList.replaceChildren(); const error=document.createElement('div'); error.className='empty'; error.textContent='تعذر تحميل القنوات؛ أعد المحاولة بعد قليل.'; channelList.appendChild(error); }
