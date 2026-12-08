@@ -22,10 +22,10 @@ jobs:
 
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.13"
           architecture: "x64"
@@ -90,7 +90,7 @@ jobs:
           python -c "import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); bad=[n.lower() for n in z.namelist() if any(x in n.lower() for x in ('.env','library.db','settings.json','admin-initial-credentials.txt'))]; sys.exit('Forbidden package entries: '+','.join(bad) if bad else 0)" $Zip
 
       - name: Upload workflow artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: MarzouqiFlix_GOLD_Windows_x64
           path: |
