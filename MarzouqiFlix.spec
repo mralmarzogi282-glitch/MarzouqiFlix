@@ -3,11 +3,10 @@
 from PyInstaller.utils.hooks import collect_all
 
 
+# FFmpeg binaries are deliberately excluded until their build provenance,
+# LGPL/OpenH264 notices and redistributable component set are fully verified.
 def existing_ffmpeg_binaries():
-    names = ('ffmpeg.exe', 'ffprobe.exe', 'avcodec-63.dll', 'avdevice-63.dll',
-             'avfilter-12.dll', 'avformat-63.dll', 'avutil-61.dll',
-             'swresample-7.dll', 'swscale-10.dll')
-    return [(f'tools/ffmpeg/bin/{name}', 'tools/ffmpeg/bin') for name in names]
+    return []
 
 
 pywebpush_datas, pywebpush_binaries, pywebpush_hiddenimports = collect_all('pywebpush')
@@ -22,7 +21,6 @@ a = Analysis(
     datas=[
         ('templates', 'templates'),
         ('static', 'static'),
-        ('tools/ffmpeg/LICENSE.txt', 'tools/ffmpeg'),
         ('tools/transcode_hls.py', 'tools'),
     ] + pywebpush_datas + pil_datas + certifi_datas + tzdata_datas,
     hiddenimports=['app', 'tzdata', 'winotify', 'pystray', 'pystray._win32']

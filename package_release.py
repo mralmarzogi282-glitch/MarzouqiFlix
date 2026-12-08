@@ -40,7 +40,7 @@ def main() -> int:
         if not is_x64_pe(executable):
             raise SystemExit(f"{name} is not a valid x64 Windows executable; refusing to publish an x64 ZIP.")
     (DIST / "VERSION.txt").write_text(version + "\n", encoding="utf-8")
-    archive = DIST / "MarzouqiFlix-Windows-x64.zip"
+    archive = DIST / f"MarzouqiFlix_GOLD_v{version}_Windows_x64.zip"
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as output:
         for name in FILES:
             output.write(DIST / name, arcname=name)
