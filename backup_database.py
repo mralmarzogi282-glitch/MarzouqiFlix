@@ -389,11 +389,7 @@ def restore_database_backup(database: str | Path, backup: str | Path) -> Path:
         if not snapshot_valid:
             raise sqlite3.DatabaseError("Recovery snapshot failed integrity_check: " + "; ".join(snapshot_details))
         snapshot_sha256 = _sha256_file(snapshot)
-        preserved_current = current_dir / database.name
-        shutil.copy2(snapshot, preserved_current)
-        preserved_ok, preserved_details = check_database_integrity(preserved_current)
-        if not preserved_ok:
-            raise sqlite3.DatabaseError("Preserved pre-restore database failed integrity_check: " + "; ".join(preserved_details))
+        shutil.copy2(snapshot, current_dir / database.name)
 
         journal = get_restore_journal_path(database)
         _journal_sync_write(journal, {
@@ -441,13 +437,19 @@ def restore_database_backup(database: str | Path, backup: str | Path) -> Path:
                 replace_error = None
                 published = True
                 break
-            except Exception as exc:
+            except OSError as exc:
                 replace_error = exc
-                try:
-                    _recover_original_database(database, snapshot, stamp, "Database replacement failed")
-                except sqlite3.DatabaseError as recovery_exc:
-                    raise recovery_exc
-                raise replace_error
+                winerror = getattr(exc, 'winerror', None)
+                if not isinstance(exc, PermissionError) and winerror not in {32, 33}:
+                    break
+                if attempt < 11:
+                    time.sleep(0.25)
+        if replace_error is not None:
+            try:
+                _recover_original_database(database, snapshot, stamp, "Database replacement failed")
+            except sqlite3.DatabaseError as recovery_exc:
+                raise recovery_exc
+            raise replace_error
         if not published and replace_error is not None:
             raise replace_error
         restored_ok, restored_details = check_database_integrity(database)

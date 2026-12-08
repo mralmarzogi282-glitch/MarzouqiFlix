@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Build an immutable, versioned HLS VOD package for one enabled library video."""
 from __future__ import annotations
 
@@ -27,25 +27,6 @@ AUDIO_BITRATE = 128_000
 
 class TranscodeError(RuntimeError):
     """A recoverable setup, probe, or ffmpeg failure."""
-
-
-def _wait_for_process(process, cancel_event: threading.Event | None) -> int:
-    if cancel_event is None:
-        return process.wait()
-    while process.poll() is None:
-        if cancel_event.is_set():
-            process.terminate()
-            try:
-                process.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait(timeout=10)
-            raise TranscodeError("Conversion canceled")
-        try:
-            process.wait(timeout=0.25)
-        except subprocess.TimeoutExpired:
-            continue
-    return process.wait()
 
 
 def _tool_path(name: str) -> str:
@@ -219,6 +200,24 @@ def _ffmpeg_command(
     return args
 
 
+def _wait_for_process(process, cancel_event: threading.Event) -> int:
+    """Wait for a subprocess while preserving responsive cancellation."""
+    while process.poll() is None:
+        if cancel_event.is_set():
+            process.terminate()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=10)
+            raise TranscodeError("Conversion canceled")
+        try:
+            process.wait(timeout=0.25)
+        except subprocess.TimeoutExpired:
+            continue
+    return int(process.wait())
+
+
 def _publish(temp_dir: Path, final_dir: Path) -> None:
     """Atomically expose a complete directory; restore an older directory on error."""
     final_dir.parent.mkdir(parents=True, exist_ok=True)
@@ -269,7 +268,7 @@ def transcode(content_id: int, db_path: str | None = None, cancel_event: threadi
                 (temp_dir / f"v{index}").mkdir()
             command = _ffmpeg_command(ffmpeg, source, temp_dir, renditions, has_audio, encoder)
         process = subprocess.Popen(command, stdin=subprocess.DEVNULL)
-        return_code = _wait_for_process(process, cancel_event)
+        return_code = _wait_for_process(process, cancel_event or threading.Event())
         if return_code != 0:
             raise TranscodeError(f"ffmpeg exited with status {return_code}")
         if hls_service.source_version_key(source) != original_key:

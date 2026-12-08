@@ -1,4 +1,4 @@
-"""Local, read-only media library indexing for MarzouqiFlix.
+﻿"""Local, read-only media library indexing for MarzouqiFlix.
 
 The scanner stores file paths and metadata in SQLite only. It never copies,
 renames, uploads, or reads media contents. Media is streamed from its source
@@ -70,6 +70,21 @@ def init_library_schema(db_path: str) -> None:
     with _connect(db_path) as conn:
         conn.row_factory = sqlite3.Row
         conn.execute(
+            """CREATE TABLE IF NOT EXISTS content_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT,
+                type TEXT,
+                subcategory_id INTEGER,
+                file_abs_path TEXT,
+                library_id INTEGER,
+                mime_type TEXT,
+                uploaded_at TEXT,
+                added_at TEXT,
+                views INTEGER NOT NULL DEFAULT 0,
+                likes INTEGER NOT NULL DEFAULT 0
+            )"""
+        )
+        conn.execute(
             """CREATE TABLE IF NOT EXISTS libraries (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL,
@@ -90,6 +105,8 @@ def init_library_schema(db_path: str) -> None:
         if "source_mtime" not in columns:
             conn.execute("ALTER TABLE content_items ADD COLUMN source_mtime REAL")
         for column, declaration in (
+            ("uploaded_at", "TEXT"),
+            ("added_at", "TEXT"),
             ("tmdb_id", "INTEGER"),
             ("tmdb_media_type", "TEXT"),
             ("tmdb_collection_id", "INTEGER"),

@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory = $true)]
     [string]$Version
 )
@@ -38,19 +38,7 @@ $RequiredFiles = @(
     "templates\live.html",
     "static\js\dashboard.js",
     "static\img\MarzouqiFlix.ico",
-    "tools\transcode_hls.py",
-    "tools\ffmpeg\LICENSE.txt",
-    "tools\ffmpeg\THIRD-PARTY-NOTICES.txt",
-    "tools\ffmpeg\licenses\LICENSE-OpenH264-BSD.txt",
-    "tools\ffmpeg\bin\ffmpeg.exe",
-    "tools\ffmpeg\bin\ffprobe.exe",
-    "tools\ffmpeg\bin\avcodec-63.dll",
-    "tools\ffmpeg\bin\avdevice-63.dll",
-    "tools\ffmpeg\bin\avfilter-12.dll",
-    "tools\ffmpeg\bin\avformat-63.dll",
-    "tools\ffmpeg\bin\avutil-61.dll",
-    "tools\ffmpeg\bin\swresample-7.dll",
-    "tools\ffmpeg\bin\swscale-10.dll"
+    "tools\transcode_hls.py"
 )
 foreach ($RelativePath in $RequiredFiles) {
     if (-not (Test-Path (Join-Path $Root $RelativePath) -PathType Leaf)) {

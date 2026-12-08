@@ -1,4 +1,4 @@
-# -*- mode: python ; coding: utf-8 -*-
+﻿# -*- mode: python ; coding: utf-8 -*-
 from pathlib import Path
 from PyInstaller.utils.hooks import collect_all, collect_data_files
 
@@ -9,25 +9,14 @@ pillow_datas, pillow_binaries, pillow_hidden = collect_all("PIL")
 tzdata_datas, tzdata_binaries, tzdata_hidden = collect_all("tzdata")
 certifi_datas = collect_data_files("certifi")
 
-ffmpeg_binaries = [
-    (str(ROOT / "tools/ffmpeg/bin/ffmpeg.exe"), "tools/ffmpeg/bin"),
-    (str(ROOT / "tools/ffmpeg/bin/ffprobe.exe"), "tools/ffmpeg/bin"),
-    (str(ROOT / "tools/ffmpeg/bin/avcodec-63.dll"), "tools/ffmpeg/bin"),
-    (str(ROOT / "tools/ffmpeg/bin/avdevice-63.dll"), "tools/ffmpeg/bin"),
-    (str(ROOT / "tools/ffmpeg/bin/avfilter-12.dll"), "tools/ffmpeg/bin"),
-    (str(ROOT / "tools/ffmpeg/bin/avformat-63.dll"), "tools/ffmpeg/bin"),
-    (str(ROOT / "tools/ffmpeg/bin/avutil-61.dll"), "tools/ffmpeg/bin"),
-    (str(ROOT / "tools/ffmpeg/bin/swresample-7.dll"), "tools/ffmpeg/bin"),
-    (str(ROOT / "tools/ffmpeg/bin/swscale-10.dll"), "tools/ffmpeg/bin"),
-]
+# FFmpeg/OpenH264 binaries are intentionally excluded because provenance,
+# license notices and the complete redistributable dependency set are unresolved.
+ffmpeg_binaries = []
 
 app_datas = [
     (str(ROOT / "templates"), "templates"),
     (str(ROOT / "static"), "static"),
     (str(ROOT / "tools/transcode_hls.py"), "tools"),
-    (str(ROOT / "tools/ffmpeg/LICENSE.txt"), "tools/ffmpeg"),
-    (str(ROOT / "tools/ffmpeg/THIRD-PARTY-NOTICES.txt"), "tools/ffmpeg"),
-    (str(ROOT / "tools/ffmpeg/licenses/LICENSE-OpenH264-BSD.txt"), "tools/ffmpeg/licenses"),
 ]
 
 hidden_imports = [

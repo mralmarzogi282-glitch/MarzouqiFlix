@@ -1,4 +1,4 @@
-import gc
+﻿import gc
 import os
 import sqlite3
 import tempfile
@@ -174,17 +174,27 @@ class Phase2BackupRestoreTests(unittest.TestCase):
             backup_dir = runtime_paths.get_backup_directory(database)
             backup_dir.mkdir(parents=True, exist_ok=True)
             for target, value in ((database, 'before'), (backup_dir / 'library-manual-test.sqlite3', 'after')):
-                with sqlite3.connect(target) as connection:
+                connection = sqlite3.connect(target)
+                try:
                     connection.execute('CREATE TABLE state (value TEXT)')
                     connection.execute('INSERT INTO state(value) VALUES(?)', (value,))
+                    connection.commit()
+                finally:
+                    connection.close()
             backup = backup_dir / 'library-manual-test.sqlite3'
             preservation = restore_database_backup(database, backup)
             saved_current = preservation / 'current' / database.name
             self.assertTrue(saved_current.is_file())
-            with sqlite3.connect(saved_current) as connection:
+            connection = sqlite3.connect(saved_current)
+            try:
                 self.assertEqual(connection.execute('SELECT value FROM state').fetchone()[0], 'before')
-            with sqlite3.connect(database) as connection:
+            finally:
+                connection.close()
+            connection = sqlite3.connect(database)
+            try:
                 self.assertEqual(connection.execute('SELECT value FROM state').fetchone()[0], 'after')
+            finally:
+                connection.close()
 
 
 

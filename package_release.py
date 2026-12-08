@@ -1,4 +1,4 @@
-"""Create a minimal Windows release ZIP and SHA-256 sidecar."""
+﻿"""Create a minimal Windows release ZIP and SHA-256 sidecar."""
 from __future__ import annotations
 
 import argparse
@@ -12,12 +12,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 APP_FILES = ("MarzouqiFlix.exe", "MarzouqiFlix_Updater.exe", "VERSION.txt")
-LEGACY_BUNDLE_NAME = "MarzouqiFlix-Windows-x64.zip"
-LICENSE_SOURCES = {
-    "LICENSE-FFmpeg-LGPL.txt": ROOT / "tools/ffmpeg/LICENSE.txt",
-    "LICENSE-OpenH264-BSD.txt": ROOT / "tools/ffmpeg/licenses/LICENSE-OpenH264-BSD.txt",
-    "THIRD-PARTY-NOTICES.txt": ROOT / "tools/ffmpeg/THIRD-PARTY-NOTICES.txt",
-}
 
 
 def is_x64_pe(path: Path) -> bool:
@@ -67,18 +61,8 @@ def main() -> int:
     else:
         version_file.write_text(version + "\n", encoding="utf-8")
 
-    for output_name, source in LICENSE_SOURCES.items():
-        if not source.is_file():
-            raise SystemExit(f"Required third-party notice is missing: {source}")
-        destination = dist / output_name
-        if destination.exists():
-            raise SystemExit(f"Refusing to overwrite existing package input: {destination}")
-        destination.write_bytes(source.read_bytes())
-
-    packages = [
-        (dist / f"MarzouqiFlix_GOLD_v{version}.zip", APP_FILES + tuple(LICENSE_SOURCES)),
-        (dist / LEGACY_BUNDLE_NAME, APP_FILES),
-    ]
+    archive = dist / f"MarzouqiFlix_GOLD_v{version}_Windows_x64.zip"
+    packages = [(archive, APP_FILES)]
     for archive, _members in packages:
         sidecar = dist / (archive.name + ".sha256")
         if archive.exists() or sidecar.exists():
